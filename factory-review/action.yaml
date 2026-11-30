@@ -1,15 +1,7 @@
 name: "apify-factory review"
 description: "Asks the apify-factory review pipeline what a pull request event means for its approval, and withdraws the approval when that is the answer or no answer comes"
 
-# The guard a repository's `factory_review.yaml` stub runs on every pull request event. It holds no
-# secret: the job's GitHub OIDC token proves to the factory which repository, workflow and run ask.
-# The factory answers whether apify-factory's approval stands, and starts the review the event asks
-# for on its own side; this action only ever withdraws, so a stale approval never outlives a change.
-#
-# The calling job owns `runs-on`, `timeout-minutes` and:
-#   permissions:
-#     pull-requests: write   # dismisses the bot's approval
-#     id-token: write        # the OIDC token the factory verifies
+# The stub that runs this action, its permissions and its concurrency groups: README.md.
 
 inputs:
   gateway-url:
@@ -24,28 +16,8 @@ inputs:
 runs:
   using: "composite"
   steps:
-    # A request or removal naming another reviewer, and an edit that keeps the base, change nothing
-    # the approval covers.
-    - name: Decide whether the event concerns the approval
-      id: decide
-      shell: bash
-      env:
-        ACTION: ${{ github.event.action }}
-        REQUESTED_REVIEWER: ${{ github.event.requested_reviewer.login }}
-        BASE_CHANGED: ${{ github.event.changes.base != null }}
-      run: |
-        relevant=true
-        case "$ACTION" in
-          review_requested|review_request_removed)
-            [ "$REQUESTED_REVIEWER" = "apify-factory" ] || relevant=false ;;
-          edited)
-            [ "$BASE_CHANGED" = "true" ] || relevant=false ;;
-        esac
-        echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
-
     - name: Ask the factory
       id: ask
-      if: steps.decide.outputs.relevant == 'true'
       shell: bash
       env:
         GATEWAY: ${{ inputs.gateway-url }}
@@ -53,8 +25,18 @@ runs:
         NUMBER: ${{ github.event.pull_request.number }}
         TRIGGER: ${{ github.event.action }}
         RUN_ID: ${{ github.run_id }}
+        REQUESTED_REVIEWER: ${{ github.event.requested_reviewer.login }}
+        BASE_CHANGED: ${{ github.event.changes.base != null }}
       run: |
         set -uo pipefail
+        # A request or removal naming another reviewer, and an edit that keeps the base, change
+        # nothing the approval covers; the stub's concurrency group passes over the same events.
+        case "$TRIGGER" in
+          review_requested|review_request_removed)
+            [ "$REQUESTED_REVIEWER" = "apify-factory" ] || { echo "withdraw=false" >> "$GITHUB_OUTPUT"; exit 0; } ;;
+          edited)
+            [ "$BASE_CHANGED" = "true" ] || { echo "withdraw=false" >> "$GITHUB_OUTPUT"; exit 0; } ;;
+        esac
         # The audience is the one the factory accepts (REVIEW_EVENTS_AUDIENCE in apify/ai-developer).
         token=$(curl -sS --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
           "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=apify-factory-review" | jq -er .value) \
@@ -63,13 +45,9 @@ runs:
           --argjson runId "$RUN_ID" --arg oidcToken "$token" \
           '{repo: $repo, number: $number, trigger: $trigger, runId: $runId, oidcToken: $oidcToken}')
         answer="$RUNNER_TEMP/factory-review-answer.json"
-        # The gateway and the factory may both be cold; a refusal is final, anything else retried.
-        for attempt in 1 2 3; do
-          status=$(curl -sS --connect-timeout 10 -m 60 -o "$answer" -w '%{http_code}' -X POST "$GATEWAY" \
-            -H 'content-type: application/json' --data "$body") || status=000
-          [ "$status" -lt 500 ] && [ "$status" != 000 ] && break
-          [ "$attempt" -lt 3 ] && sleep $((attempt * 10))
-        done
+        # The gateway and the factory may both be cold; curl retries those failures, never a refusal.
+        status=$(curl -sS --connect-timeout 10 -m 60 --retry 2 --retry-delay 10 --retry-connrefused \
+          -o "$answer" -w '%{http_code}' -X POST "$GATEWAY" -H 'content-type: application/json' --data "$body")
         echo "The factory answered $status: $(cat "$answer" 2>/dev/null)"
         withdraw=$(jq -r '.withdraw | booleans' "$answer" 2>/dev/null)
         if [ "$status" = 200 ] && [ -n "$withdraw" ]; then
@@ -81,7 +59,7 @@ runs:
 
     - name: Withdraw apify-factory's approval
       # Anything but an explicit `false`, a failed ask step included, withdraws.
-      if: ${{ !cancelled() && steps.decide.outputs.relevant == 'true' && steps.ask.outputs.withdraw != 'false' }}
+      if: ${{ !cancelled() && steps.ask.outputs.withdraw != 'false' }}
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
