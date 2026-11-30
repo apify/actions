@@ -21,13 +21,15 @@ permissions:
   pull-requests: write
   id-token: write
 
-# A push cancels the run in progress; a request or removal naming another reviewer, and the bot's
-# request being removed, get groups of their own so that no other event cancels them.
+# A push cancels the run in progress. The events the guard passes over (a request or removal naming
+# another reviewer, an edit that keeps the base) and the bot's request being removed get groups of
+# their own, so that none of them takes the place of a waiting run that matters.
 concurrency:
   group: >-
     factory-review-guard-${{ github.event.pull_request.number }}-${{
-      startsWith(github.event.action, 'review_request')
-        && github.event.requested_reviewer.login != 'apify-factory' && github.run_id
+      (startsWith(github.event.action, 'review_request')
+        && github.event.requested_reviewer.login != 'apify-factory'
+        || github.event.action == 'edited' && !github.event.changes.base) && github.run_id
       || github.event.action == 'review_request_removed' && 'withdraw'
       || 'events' }}
   cancel-in-progress: ${{ github.event.action == 'synchronize' }}
