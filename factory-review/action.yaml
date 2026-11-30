@@ -58,7 +58,7 @@ runs:
         # The audience is the one the factory accepts (REVIEW_EVENTS_AUDIENCE in apify/ai-developer).
         token=$(curl -sS --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
           "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=apify-factory-review" | jq -er .value) \
-          || { echo "::warning::No OIDC token, so the approval is withdrawn"; exit 0; }
+          || { echo "::warning::No OIDC token (does the job grant id-token: write?), so the approval is withdrawn"; exit 0; }
         body=$(jq -n --arg repo "$REPO" --argjson number "$NUMBER" --arg trigger "$TRIGGER" \
           --argjson runId "$RUN_ID" --arg oidcToken "$token" \
           '{repo: $repo, number: $number, trigger: $trigger, runId: $runId, oidcToken: $oidcToken}')
