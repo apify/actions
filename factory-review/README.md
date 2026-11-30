@@ -1,55 +1,46 @@
 # `factory-review` GitHub Action
 
-AI review and auto-approval pipeline of apify/ai-developer, run on pull request events.
+The guard of the apify-factory review pipeline ([apify/ai-developer](https://github.com/apify/ai-developer)). A repository that opts in runs it on every pull request event from a short `factory_review.yaml` stub. The stub has to live in the repository itself, because only a workflow GitHub runs there receives every push.
 
-Composite-action version of the reusable workflow of the same purpose from `apify/workflows`. Secrets are passed as inputs, and job-level settings (`runs-on`, `environment`, `permissions`, `concurrency`, `timeout-minutes`, matrices) belong to the calling job.
+The action holds no secret. It sends the event to the factory with the job's GitHub OIDC token, which proves which repository, workflow and run ask. The factory answers whether apify-factory's approval still stands, and starts any review the event asks for on its own side. The action then withdraws the bot's approval when the answer says so, and also when no usable answer comes, so a stale approval never outlives a change. It never approves anything.
 
-## Notes
-
-```
-The review and auto-approval pipeline of apify/ai-developer, called from a short workflow stub in each repository
-that opts in. The stub must live in the repository itself: only a workflow GitHub runs there receives every push,
-and a push that changes the code has to withdraw the bot's approval.
-
-The pipeline lives in apify/ai-developer, which is internal, and a public repository cannot call an internal
-workflow or action. So this action holds only the wiring: it checks ai-developer out with the bot's token and runs
-the action from that checkout.
-
-It runs when @apify-factory is requested as a reviewer, and also when the request is withdrawn, the PR goes back to
-draft, or a push changes the code, to withdraw the approval with it. In a repository whose factory_auto_review custom
-property is true, it also reviews a ready pull request when it opens, reopens, is marked ready or receives a push.
-Only apify-factory's own approvals are ever withdrawn.
-
-The caller job owns `runs-on`, `timeout-minutes` (the original used 60) and:
-  permissions:
-    contents: read
-    pull-requests: write
-  concurrency:   # Never cancel a running review: the action posts nothing from a cancelled run.
-    group: factory-review-job-${{ github.event.pull_request.number }}
-    cancel-in-progress: false
-```
+The repository's review rules live in `.factory/review-policy.json` on its default branch, which the factory reads; reviews need the repository's `factory_auto_approve` or `factory_auto_review` custom property set to `true`.
 
 ## Usage
 
 ```yaml
+name: apify-factory review
+
+on:
+  # Taken from the default branch, never from the pull request, so a pull request cannot rewrite
+  # its own guard. Pull request code is never checked out or executed.
+  pull_request_target:
+    types: [opened, reopened, review_requested, review_request_removed, converted_to_draft, ready_for_review, synchronize, edited]
+
+permissions:
+  pull-requests: write
+  id-token: write
+
+# A push cancels the run in progress; a request or removal naming another reviewer, and the bot's
+# request being removed, get groups of their own so that no other event cancels them.
+concurrency:
+  group: >-
+    factory-review-guard-${{ github.event.pull_request.number }}-${{
+      startsWith(github.event.action, 'review_request')
+        && github.event.requested_reviewer.login != 'apify-factory' && github.run_id
+      || github.event.action == 'review_request_removed' && 'withdraw'
+      || 'events' }}
+  cancel-in-progress: ${{ github.event.action == 'synchronize' }}
+
 jobs:
-  job:
+  guard:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: apify/actions/factory-review@main
-        with:
-          apify-factory-github-token: ...
-          anthropic-api-key: ...
+      - uses: apify/actions/factory-review@<sha> # <version>
 ```
 
-## Inputs
+### Inputs
 
-| Input | Required | Default | Description |
-|---|---|---|---|
-| `policy` | no |  | Optional JSON policy overrides for the calling repository (see the ai-developer auto-approve README). |
-| `ai-developer-ref` | no | `main` | Ref of apify/ai-developer to run the pipeline from. |
-| `github-token` | no | `${{ github.token }}` | GitHub token used to read the review state of the pull request. |
-| `apify-factory-github-token` | yes |  | GitHub token of the apify-factory bot. |
-| `anthropic-api-key` | yes |  | Anthropic API key used by the review (the ANTHROPIC_API_KEY_APIFY_FACTORY_REVIEW secret). |
-| `apify-factory-callback-token` | no |  | Apify token that reaches the factory's core Actor. With `factory-public-url`, each review becomes a run on the factory dashboard. |
-| `factory-public-url` | no |  | Public URL of the factory (the organization variable FACTORY_PUBLIC_URL). |
+- `gateway-url` (optional) — the factory's review events route; defaults to the production gateway.
+- `github-token` (optional, default `${{ github.token }}`) — dismisses apify-factory's approval; needs `pull-requests: write`.
