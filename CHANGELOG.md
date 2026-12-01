@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.10.0](https://github.com/apify/actions/compare/v1.9.0...v1.10.0) (2026-12-01)
+
+
+### Features
+
+* **factory-review:** guard the approval through the gateway, no secrets ([#63](https://github.com/apify/actions/issues/63)) ([8f1c9f9](https://github.com/apify/actions/commit/8f1c9f99c62c255f8fcebea97dbbeca46de6739d))
+
+
+### Bug Fixes
+
+* **execute-workflow:** keep polling when fetching the run status fails transiently ([#60](https://github.com/apify/actions/issues/60)) ([940751d](https://github.com/apify/actions/commit/940751d472b96c7321f1d170a2b6bc2f09f7b702))
+
 ## [1.9.0](https://github.com/apify/actions/compare/v1.8.0...v1.9.0) (2026-11-19)
 
 
