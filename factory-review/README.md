@@ -26,4 +26,3 @@ jobs:
 ### Inputs
 
 - `gateway-url` (optional) — the factory's review events route; defaults to the production gateway.
-- `github-token` (optional, default `${{ github.token }}`) — dismisses apify-factory's approval; needs `pull-requests: write`.

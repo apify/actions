@@ -8,10 +8,6 @@ inputs:
     description: "The factory's review events route, behind its gateway Actor."
     required: false
     default: "https://internal-apps--ai-developer-gateway.apify.actor/api/review-events"
-  github-token:
-    description: "Token that dismisses apify-factory's approval; needs `pull-requests: write`."
-    required: false
-    default: ${{ github.token }}
 
 runs:
   using: "composite"
@@ -62,7 +58,8 @@ runs:
       if: ${{ !cancelled() && steps.ask.outputs.withdraw != 'false' }}
       shell: bash
       env:
-        GH_TOKEN: ${{ inputs.github-token }}
+        # The stub's own job token: `pull-requests: write` on this repository, for this job only.
+        GH_TOKEN: ${{ github.token }}
         REPO: ${{ github.repository }}
         NUMBER: ${{ github.event.pull_request.number }}
         REASON: ${{ steps.ask.outputs.reason || 'the factory gave no answer' }}
