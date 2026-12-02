@@ -8,6 +8,7 @@ import type { getOctokit } from '@actions/github';
 type Octokit = ReturnType<typeof getOctokit>;
 
 const exec = util.promisify(childProcess.exec);
+const execFile = util.promisify(childProcess.execFile);
 
 // The other statuses are ignored:
 //   C: should not be produced, as we're using --no-renames,
@@ -184,6 +185,14 @@ export async function main({ github, env, core }: { github: Octokit, env: Record
     const messageTitle = commitMessageLines[0];
     const messageBody = commitMessageLines.slice(1).join('\n').trim();
 
+    // `git pull --autostash` restores the stashed changes unstaged. When the caller stages the
+    // files themselves (`add` is empty), remember what they staged so it can be staged again.
+    let callerStagedPaths: string[] = [];
+    if (ADD === '' && PULL !== '') {
+        const { stdout } = await execFile('git', ['diff', '--cached', '--name-only', '--no-renames', '-z'], { encoding: 'utf8', maxBuffer: MAX_BUFFER_SIZE });
+        callerStagedPaths = stdout.split('\0').filter((filePath) => filePath !== '');
+    }
+
     const maxAttempts = retries + 1;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         if (PULL !== '') {
@@ -202,6 +211,8 @@ export async function main({ github, env, core }: { github: Octokit, env: Record
 
         if (ADD !== '') {
             await exec(`git add ${ADD}`, { encoding: 'utf8', maxBuffer: MAX_BUFFER_SIZE });
+        } else if (callerStagedPaths.length > 0) {
+            await execFile('git', ['add', '--all', '--', ...callerStagedPaths], { encoding: 'utf8', maxBuffer: MAX_BUFFER_SIZE });
         }
 
         const expectedHeadOid = (await exec('git rev-parse HEAD', { encoding: 'utf8' })).stdout.trim();
