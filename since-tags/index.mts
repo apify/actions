@@ -4,9 +4,8 @@ import { relative, resolve, sep } from 'node:path';
 
 import type * as Core from '@actions/core';
 import type * as TS from 'typescript';
-import type typescript from 'typescript';
 
-type Ts = typeof typescript;
+type Ts = typeof TS;
 
 type Edit = { pos: number; end: number; text: string };
 
@@ -26,9 +25,15 @@ export function previousRelease(cwd: string, ref: string) {
 function readReport(cwd: string, ref: string, report: string) {
     try {
         return git(cwd, 'show', `${ref}:${report}`);
-    } catch {
-        throw new Error(`There is no API report at ${ref}:${report}. Pass \`previous-ref\` to compare against a release that has one.`);
+    } catch (e) {
+        const reason = String((e as { stderr?: string }).stderr ?? '').trim().replace(/^fatal: /, '');
+        throw new Error(`Cannot read the API report at ${ref}:${report} (${reason}).`);
     }
+}
+
+function defaultReport(cwd: string) {
+    const { name } = JSON.parse(readFileSync(resolve(cwd, 'package.json'), 'utf8')) as { name: string };
+    return `docs/public-api/${name.replace('@', '').replace('/', '-')}.api.md`;
 }
 
 function nameOf(ts: Ts, node: TS.Node) {
@@ -59,7 +64,7 @@ export function surface(ts: Ts, report: string) {
         symbols.add(name);
         for (const member of membersOf(ts, node)) {
             const memberName = nameOf(ts, member);
-            if (memberName && !ts.isConstructorDeclaration(member)) symbols.add(`${name}.${memberName}`);
+            if (memberName) symbols.add(`${name}.${memberName}`);
         }
     }
     return symbols;
@@ -77,15 +82,23 @@ export function newSymbols(before: Set<string>, after: Set<string>) {
     });
 }
 
+function jsDocHost(ts: Ts, node: TS.Node) {
+    return ts.isVariableDeclaration(node) ? node.parent.parent : node;
+}
+
 function sinceEdit(ts: Ts, node: TS.Node, tag: string): Edit {
     const source = node.getSourceFile();
-    const host = ts.isVariableDeclaration(node) ? node.parent.parent : node;
-    const start = host.getStart(source);
+    const start = jsDocHost(ts, node).getStart(source);
     const lineStart = source.getLineStarts()[source.getLineAndCharacterOfPosition(start).line];
-    const indent = /^\s*/.exec(source.text.slice(lineStart, start))![0];
-    const doc = ts.getJSDocCommentsAndTags(host).filter((jsDoc) => ts.isJSDoc(jsDoc)).at(-1);
+    const beforeStart = source.text.slice(lineStart, start);
+    const indent = /^\s*/.exec(beforeStart)![0];
+    const doc = ts.getJSDocCommentsAndTags(jsDocHost(ts, node)).filter((jsDoc) => ts.isJSDoc(jsDoc)).at(-1);
 
-    if (!doc) return { pos: lineStart, end: lineStart, text: `${indent}/**\n${indent} * ${tag}\n${indent} */\n` };
+    if (!doc) {
+        return beforeStart === indent
+            ? { pos: lineStart, end: lineStart, text: `${indent}/**\n${indent} * ${tag}\n${indent} */\n` }
+            : { pos: start, end: start, text: `/** ${tag} */ ` };
+    }
 
     const text = source.text.slice(doc.pos, doc.end);
     if (!text.includes('\n')) {
@@ -127,7 +140,8 @@ export function annotate(ts: Ts, { cwd, entry, symbols, version, exclude }: { cw
     }
 
     const tag = `@since Added in ${version}`;
-    const edits = new Map<string, Edit[]>();
+    const edits = new Map<TS.SourceFile, Edit[]>();
+    const hosts = new Map<TS.Node, string>();
     const tagged: string[] = [];
     const skipped: string[] = [];
 
@@ -149,23 +163,28 @@ export function annotate(ts: Ts, { cwd, entry, symbols, version, exclude }: { cw
         const file = relative(cwd, source.fileName);
         const location = `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;
         const tags = ts.getJSDocTags(node).map((jsDocTag) => jsDocTag.tagName.text);
+        const host = jsDocHost(ts, node);
         const reason = exclude.some((prefix) => file.startsWith(prefix)) ? 'excluded'
             : tags.includes('since') ? 'already tagged'
                 : tags.includes('deprecated') ? 'deprecated'
-                    : undefined;
+                    : hosts.has(host) ? `shares its doc comment with ${hosts.get(host)}`
+                        : undefined;
         if (reason) {
             skipped.push(`${symbol}: ${reason} (${location})`);
             continue;
         }
 
-        edits.set(source.fileName, [...(edits.get(source.fileName) ?? []), sinceEdit(ts, node, tag)]);
+        hosts.set(host, symbol);
+        edits.set(source, [...(edits.get(source) ?? []), sinceEdit(ts, node, tag)]);
         tagged.push(`${symbol} (${location})`);
     }
 
-    for (const [file, fileEdits] of edits) {
-        let text = readFileSync(file, 'utf8');
+    // The positions are in TypeScript's copy of the file, which has the byte order mark stripped.
+    for (const [source, fileEdits] of edits) {
+        let { text } = source;
         for (const edit of fileEdits.sort((a, b) => b.pos - a.pos)) text = text.slice(0, edit.pos) + edit.text + text.slice(edit.end);
-        writeFileSync(file, text);
+        const bom = readFileSync(source.fileName, 'utf8').startsWith('﻿') ? '﻿' : '';
+        writeFileSync(source.fileName, bom + text);
     }
 
     return { tagged, skipped };
@@ -179,8 +198,7 @@ export async function main({ ts, core, env }: { ts: Ts; core: typeof Core; env: 
 
         const ref = env.REF || `v${version}`;
         const previousRef = env.PREVIOUS_REF || previousRelease(cwd, ref);
-        const { name } = JSON.parse(readFileSync(resolve(cwd, 'package.json'), 'utf8')) as { name: string };
-        const report = env.REPORT || `docs/public-api/${name.replace('@', '').replace('/', '-')}.api.md`;
+        const report = env.REPORT || defaultReport(cwd);
 
         const symbols = newSymbols(surface(ts, readReport(cwd, previousRef, report)), surface(ts, readReport(cwd, ref, report)));
         const { tagged, skipped } = annotate(ts, {

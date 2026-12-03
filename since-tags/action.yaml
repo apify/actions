@@ -73,13 +73,6 @@ runs:
               env: process.env,
           });
 
-    - name: Run the before-commit command
-      if: ${{ steps.annotate.outputs.tagged != '0' && inputs.before-commit != '' }}
-      shell: bash
-      env:
-        COMMAND: ${{ inputs.before-commit }}
-      run: eval "$COMMAND"
-
     # One branch per release: an open pull request for it is kept, a leftover branch without one is rebuilt.
     - name: Prepare the branch
       id: branch
@@ -112,6 +105,13 @@ runs:
           exit 1
         fi
         echo "create=true" >> "$GITHUB_OUTPUT"
+
+    - name: Run the before-commit command
+      if: ${{ steps.branch.outputs.create == 'true' && inputs.before-commit != '' }}
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.before-commit }}
+      run: eval "$COMMAND"
 
     - name: Commit the tags
       id: commit

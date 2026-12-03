@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as fs from 'node:fs/promises';
 import * as childProcess from 'node:child_process';
 
-import ts from 'typescript';
+import * as ts from 'typescript';
 import { describe, afterEach, beforeEach, it, expect, vi } from 'vitest';
 
 import { main, newSymbols, surface } from './index.mts';
@@ -15,8 +15,14 @@ const report = (declarations: string) => `## API Report File for "pkg"\n\n\`\`\`
 
 const V1_REPORT = report(`// @public
 export class Client {
+    constructor(name: string);
     get(): string;
 }
+
+// @public
+export type Inline = {
+    a: string;
+};
 
 // @public
 export interface Options {
@@ -26,10 +32,14 @@ export interface Options {
 `);
 
 const V1_SOURCE = `export class Client {
+    constructor(name: string) {}
+
     get(): string {
         return '';
     }
 }
+
+export type Inline = { a: string };
 
 export interface Options {
     a?: string;
@@ -38,12 +48,27 @@ export interface Options {
 
 const V2_REPORT = report(`// @public
 export class Client {
+    constructor(name: string);
     get(): string;
     list(): string[];
 }
 
 // @public
 export type Extra = string;
+
+// @public
+export const FIRST = 1;
+
+// Not exported by the entry point; reachable only as a referenced type.
+// @public (undocumented)
+interface Hidden {
+}
+
+// @public
+export type Inline = {
+    a: string;
+    b: number;
+};
 
 // @public
 export interface Options {
@@ -57,10 +82,14 @@ export interface Options {
 }
 
 // @public
-export const VALUE = 1;
+export const SECOND = 2;
 `);
 
-const V2_SOURCE = `export class Client {
+const V2_SOURCE = `export * from './extra.js';
+
+export class Client {
+    constructor(name: string) {}
+
     get(): string {
         return '';
     }
@@ -75,8 +104,7 @@ const V2_SOURCE = `export class Client {
     }
 }
 
-/** An extra string. */
-export type Extra = string;
+export type Inline = { a: string; b: number };
 
 export interface Options {
     a?: string;
@@ -89,10 +117,19 @@ export interface Options {
     d?: string;
 }
 
-export const VALUE = 1;
+export const FIRST = 1,
+    SECOND = 2;
 `;
 
-const EXPECTED_SOURCE = `export class Client {
+const V2_EXTRA = `﻿/** An extra string. */
+export type Extra = string;
+`;
+
+const EXPECTED_SOURCE = `export * from './extra.js';
+
+export class Client {
+    constructor(name: string) {}
+
     get(): string {
         return '';
     }
@@ -108,30 +145,34 @@ const EXPECTED_SOURCE = `export class Client {
     }
 }
 
+export type Inline = { a: string; /** @since Added in 1.1.0 */ b: number };
+
+export interface Options {
+    a?: string;
+    /**
+     * @since Added in 1.1.0
+     */
+    b?: string;
+    /** @deprecated Use \`b\`. */
+    c?: string;
+    /**
+     * @since Added in 1.0.5
+     */
+    d?: string;
+}
+
 /**
+ * @since Added in 1.1.0
+ */
+export const FIRST = 1,
+    SECOND = 2;
+`;
+
+const EXPECTED_EXTRA = `﻿/**
  * An extra string.
  * @since Added in 1.1.0
  */
 export type Extra = string;
-
-export interface Options {
-    a?: string;
-    /**
-     * @since Added in 1.1.0
-     */
-    b?: string;
-    /** @deprecated Use \`b\`. */
-    c?: string;
-    /**
-     * @since Added in 1.0.5
-     */
-    d?: string;
-}
-
-/**
- * @since Added in 1.1.0
- */
-export const VALUE = 1;
 `;
 
 function makeCore() {
@@ -143,9 +184,10 @@ function makeCore() {
 describe('since tags action', () => {
     let repoDir!: string;
 
-    async function commit(source: string, apiReport: string, tag: string) {
-        await fs.writeFile(path.join(repoDir, 'src/index.ts'), source);
-        await fs.writeFile(path.join(repoDir, 'docs/public-api/pkg.api.md'), apiReport);
+    const read = async (file: string) => fs.readFile(path.join(repoDir, file), 'utf8');
+
+    async function commit(files: Record<string, string>, tag: string) {
+        for (const [file, content] of Object.entries(files)) await fs.writeFile(path.join(repoDir, file), content);
         await exec(`git add . && git commit --no-gpg-sign --allow-empty -m ${tag} && git -c tag.gpgSign=false tag ${tag}`, { cwd: repoDir });
     }
 
@@ -156,9 +198,9 @@ describe('since tags action', () => {
         await fs.writeFile(path.join(repoDir, 'package.json'), '{ "name": "pkg" }');
         await exec('git init && git config user.name "test" && git config user.email "test@apify.com"', { cwd: repoDir });
 
-        await commit(V1_SOURCE, V1_REPORT, 'v1.0.0');
-        await commit(V1_SOURCE, V1_REPORT, 'v1.1.0-beta.0');
-        await commit(V2_SOURCE, V2_REPORT, 'v1.1.0');
+        await commit({ 'src/index.ts': V1_SOURCE, 'docs/public-api/pkg.api.md': V1_REPORT }, 'v1.0.0');
+        await commit({}, 'v1.1.0-beta.0');
+        await commit({ 'src/index.ts': V2_SOURCE, 'src/extra.ts': V2_EXTRA, 'docs/public-api/pkg.api.md': V2_REPORT }, 'v1.1.0');
     });
 
     afterEach(async () => {
@@ -166,7 +208,7 @@ describe('since tags action', () => {
     });
 
     it('lists declarations and their members', () => {
-        expect([...surface(ts, V1_REPORT)]).toEqual(['Client', 'Client.get', 'Options', 'Options.a']);
+        expect([...surface(ts, V1_REPORT)]).toEqual(['Client', 'Client.get', 'Inline', 'Inline.a', 'Options', 'Options.a']);
     });
 
     it('only lists members of declarations that already existed', () => {
@@ -179,9 +221,12 @@ describe('since tags action', () => {
         await main({ ts, core: core as any, env: { GITHUB_WORKSPACE: repoDir, VERSION: '1.1.0' } });
 
         expect(core.setFailed).not.toHaveBeenCalled();
-        expect(await fs.readFile(path.join(repoDir, 'src/index.ts'), 'utf8')).toBe(EXPECTED_SOURCE);
-        expect(core.setOutput).toHaveBeenCalledWith('tagged', 4);
+        expect(await read('src/index.ts')).toBe(EXPECTED_SOURCE);
+        expect(await read('src/extra.ts')).toBe(EXPECTED_EXTRA);
+        expect(core.setOutput).toHaveBeenCalledWith('tagged', 5);
         expect(core.setOutput).toHaveBeenCalledWith('previous-ref', 'v1.0.0');
+        expect(core.info).toHaveBeenCalledWith('  skipped Hidden: not exported by src/index.ts');
+        expect(core.info).toHaveBeenCalledWith(expect.stringContaining('skipped SECOND: shares its doc comment with FIRST'));
     });
 
     it('skips excluded paths', async () => {
@@ -189,7 +234,8 @@ describe('since tags action', () => {
 
         await main({ ts, core: core as any, env: { GITHUB_WORKSPACE: repoDir, VERSION: '1.1.0', EXCLUDE: 'src/' } });
 
-        expect(await fs.readFile(path.join(repoDir, 'src/index.ts'), 'utf8')).toBe(V2_SOURCE);
+        expect(await read('src/index.ts')).toBe(V2_SOURCE);
+        expect(await read('src/extra.ts')).toBe(V2_EXTRA);
         expect(core.setOutput).toHaveBeenCalledWith('tagged', 0);
     });
 
@@ -199,6 +245,6 @@ describe('since tags action', () => {
 
         await main({ ts, core: core as any, env: { GITHUB_WORKSPACE: repoDir, VERSION: '1.3.0', REF: 'HEAD', PREVIOUS_REF: 'v1.2.0' } });
 
-        expect(core.setFailed).toHaveBeenCalledWith(expect.stringContaining('There is no API report at v1.2.0'));
+        expect(core.setFailed).toHaveBeenCalledWith(expect.stringContaining('Cannot read the API report at v1.2.0:docs/public-api/pkg.api.md'));
     });
 });
