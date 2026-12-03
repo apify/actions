@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/apify/actions/compare/v1.10.0...v1.11.0) (2026-12-03)
+
+
+### Features
+
+* add `since-tags` action ([#67](https://github.com/apify/actions/issues/67)) ([2679f9d](https://github.com/apify/actions/commit/2679f9ddc43d8d0e74c77134ec42443683ab7330))
+
 ## [1.10.0](https://github.com/apify/actions/compare/v1.9.0...v1.10.0) (2026-12-01)
 
 
