@@ -7,7 +7,7 @@ import * as childProcess from 'node:child_process';
 import * as ts from 'typescript';
 import { describe, afterEach, beforeEach, it, expect, vi } from 'vitest';
 
-import { main, newSymbols, surface } from './index.mts';
+import { commentsOnly, main, newSymbols, surface } from './index.mts';
 
 const exec = util.promisify(childProcess.exec);
 
@@ -211,6 +211,12 @@ describe('since tags action', () => {
         expect([...surface(ts, V1_REPORT)]).toEqual(['Client', 'Client.get', 'Inline', 'Inline.a', 'Options', 'Options.a']);
     });
 
+    it('tells comment changes apart from code changes', () => {
+        expect(commentsOnly(ts, 'index.ts', V2_SOURCE, EXPECTED_SOURCE)).toBe(true);
+        expect(commentsOnly(ts, 'index.ts', V2_SOURCE, EXPECTED_SOURCE.replace('b: number', 'b: string'))).toBe(false);
+        expect(commentsOnly(ts, 'index.ts', V2_SOURCE, V2_SOURCE.replace(`'./extra.js'`, `"./extra.js"`))).toBe(false);
+    });
+
     it('only lists members of declarations that already existed', () => {
         expect(newSymbols(new Set(['A', 'A.x']), new Set(['A', 'A.x', 'A.y', 'B', 'B.z']))).toEqual(['A.y', 'B']);
     });
@@ -224,7 +230,7 @@ describe('since tags action', () => {
         expect(await read('src/index.ts')).toBe(EXPECTED_SOURCE);
         expect(await read('src/extra.ts')).toBe(EXPECTED_EXTRA);
         expect(core.setOutput).toHaveBeenCalledWith('tagged', 5);
-        expect(core.setOutput).toHaveBeenCalledWith('previous-ref', 'v1.0.0');
+        expect(core.info).toHaveBeenCalledWith(expect.stringContaining('at v1.0.0 and v1.1.0'));
         expect(core.info).toHaveBeenCalledWith('  skipped Hidden: not exported by src/index.ts');
         expect(core.info).toHaveBeenCalledWith(expect.stringContaining('skipped SECOND: shares its doc comment with FIRST'));
     });

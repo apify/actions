@@ -82,6 +82,15 @@ export function newSymbols(before: Set<string>, after: Set<string>) {
     });
 }
 
+/**
+ * Whether `after` differs from `before` only in comments and formatting.
+ */
+export function commentsOnly(ts: Ts, fileName: string, before: string, after: string) {
+    const printer = ts.createPrinter({ removeComments: true });
+    const code = (text: string) => printer.printFile(ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true));
+    return code(before) === code(after);
+}
+
 function jsDocHost(ts: Ts, node: TS.Node) {
     return ts.isVariableDeclaration(node) ? node.parent.parent : node;
 }
@@ -180,11 +189,15 @@ export function annotate(ts: Ts, { cwd, entry, symbols, version, exclude }: { cw
     }
 
     // The positions are in TypeScript's copy of the file, which has the byte order mark stripped.
-    for (const [source, fileEdits] of edits) {
+    const updates = [...edits].map(([source, fileEdits]) => {
         let { text } = source;
         for (const edit of fileEdits.sort((a, b) => b.pos - a.pos)) text = text.slice(0, edit.pos) + edit.text + text.slice(edit.end);
-        const bom = readFileSync(source.fileName, 'utf8').startsWith('﻿') ? '﻿' : '';
-        writeFileSync(source.fileName, bom + text);
+        if (!commentsOnly(ts, source.fileName, source.text, text)) throw new Error(`Tagging ${relative(cwd, source.fileName)} would change more than its comments.`);
+        return { file: source.fileName, text };
+    });
+    for (const { file, text } of updates) {
+        const bom = readFileSync(file, 'utf8').startsWith('﻿') ? '﻿' : '';
+        writeFileSync(file, bom + text);
     }
 
     return { tagged, skipped };
@@ -213,7 +226,6 @@ export async function main({ ts, core, env }: { ts: Ts; core: typeof Core; env: 
         for (const line of tagged) core.info(`  tagged ${line}`);
         for (const line of skipped) core.info(`  skipped ${line}`);
         core.setOutput('tagged', tagged.length);
-        core.setOutput('previous-ref', previousRef);
 
         const list = (items: string[]) => items.map((item) => `- \`${item}\``).join('\n') || 'None';
         await core.summary.addRaw(`### \`@since\` tags for ${version}\n\nTagged:\n\n${list(tagged)}\n\nSkipped:\n\n${list(skipped)}\n`).write();
