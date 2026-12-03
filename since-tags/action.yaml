@@ -1,0 +1,141 @@
+name: Since tags
+description: Opens a pull request that adds `@since` tags to the public symbols that are new in a release.
+
+inputs:
+  version:
+    description: 'The released version. New symbols are tagged `@since Added in <version>`.'
+    required: true
+  github-token:
+    description: 'Token used to push the branch and open the pull request. Pass a token that triggers workflows (not `GITHUB_TOKEN`), so checks run on the pull request.'
+    required: true
+  ref:
+    description: 'Tag of the release. Defaults to `v<version>`.'
+    required: false
+    default: ''
+  previous-ref:
+    description: 'Tag of the release to compare against. Defaults to the latest stable tag before `ref`.'
+    required: false
+    default: ''
+  report:
+    description: 'Path to the committed API Extractor report. Defaults to `docs/public-api/<package name>.api.md`.'
+    required: false
+    default: ''
+  entry:
+    description: 'Source entry point that the report describes.'
+    required: false
+    default: 'src/index.ts'
+  exclude:
+    description: 'Whitespace-separated path prefixes that are never tagged, such as generated code.'
+    required: false
+    default: ''
+  before-commit:
+    description: 'Shell command to run after the tags are added and before they are committed, e.g. to refresh a docs snapshot.'
+    required: false
+    default: ''
+  base-branch:
+    description: 'Branch the pull request targets. Defaults to the checked-out branch.'
+    required: false
+    default: ''
+
+outputs:
+  tagged:
+    description: 'Number of tags added.'
+    value: ${{ steps.annotate.outputs.tagged }}
+  pull-request-url:
+    description: 'URL of the pull request with the tags, empty when there was nothing to tag.'
+    value: ${{ steps.pull-request.outputs.url || steps.branch.outputs.url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install TypeScript
+      shell: bash
+      run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix "$RUNNER_TEMP/since-tags" typescript@6.0.3
+
+    - name: Add tags
+      id: annotate
+      uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+      env:
+        VERSION: ${{ inputs.version }}
+        REF: ${{ inputs.ref }}
+        PREVIOUS_REF: ${{ inputs.previous-ref }}
+        REPORT: ${{ inputs.report }}
+        ENTRY: ${{ inputs.entry }}
+        EXCLUDE: ${{ inputs.exclude }}
+      with:
+        script: |
+          const ts = require(`${process.env.RUNNER_TEMP}/since-tags/node_modules/typescript`);
+          const { main } = require('${{ github.action_path }}/index.mts');
+
+          await main({
+              ts,
+              core,
+              env: process.env,
+          });
+
+    - name: Run the before-commit command
+      if: ${{ steps.annotate.outputs.tagged != '0' && inputs.before-commit != '' }}
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.before-commit }}
+      run: eval "$COMMAND"
+
+    # One branch per release: an open pull request for it is kept, a leftover branch without one is rebuilt.
+    - name: Prepare the branch
+      id: branch
+      if: ${{ steps.annotate.outputs.tagged != '0' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        GH_REPO: ${{ github.repository }}
+        BRANCH: ci/since-tags-${{ inputs.version }}
+        BASE: ${{ inputs.base-branch }}
+      run: |
+        base="${BASE:-$(git rev-parse --abbrev-ref HEAD)}"
+        echo "base=$base" >> "$GITHUB_OUTPUT"
+
+        if ! url=$(gh pr list --head "$BRANCH" --base "$base" --state open --json url --jq '.[0].url // empty'); then
+          echo "Failed to list open pull requests for $BRANCH." >&2
+          exit 1
+        fi
+        if [[ -n "$url" ]]; then
+          echo "$url already proposes the tags."
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1 && status=0 || status=$?
+        if [[ "$status" == "0" ]]; then
+          git push origin --delete "$BRANCH"
+        elif [[ "$status" != "2" ]]; then
+          echo "Failed to look up $BRANCH on the remote (git ls-remote exited $status)." >&2
+          exit 1
+        fi
+        echo "create=true" >> "$GITHUB_OUTPUT"
+
+    - name: Commit the tags
+      id: commit
+      if: ${{ steps.branch.outputs.create == 'true' }}
+      uses: apify/actions/signed-commit@62f09e2456d6bfab33891dc37a604c67aeb98298 # v1.10.0
+      with:
+        message: 'docs: add `@since` tags for ${{ inputs.version }}'
+        github-token: ${{ inputs.github-token }}
+        branch: ci/since-tags-${{ inputs.version }}
+        create-branch: 'true'
+
+    - name: Open the pull request
+      id: pull-request
+      if: ${{ steps.commit.outputs.committed == 'true' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        GH_REPO: ${{ github.repository }}
+        BRANCH: ci/since-tags-${{ inputs.version }}
+        BASE: ${{ steps.branch.outputs.base }}
+        VERSION: ${{ inputs.version }}
+        PREVIOUS_REF: ${{ steps.annotate.outputs.previous-ref }}
+      run: |
+        url=$(gh pr create --base "$BASE" --head "$BRANCH" \
+          --title "docs: add \`@since\` tags for $VERSION" \
+          --body "Tags the public symbols that are new since $PREVIOUS_REF.")
+        echo "url=$url" >> "$GITHUB_OUTPUT"
