@@ -1,0 +1,60 @@
+name: Since tags
+description: Adds `@since` tags to the public symbols that are new in a release.
+
+inputs:
+  version:
+    description: 'The released version. New symbols are tagged `@since Added in <version>`.'
+    required: true
+  ref:
+    description: 'Tag of the release. Defaults to `v<version>`.'
+    required: false
+    default: ''
+  previous-ref:
+    description: 'Tag of the release to compare against. Defaults to the latest stable tag before `ref`.'
+    required: false
+    default: ''
+  report:
+    description: 'Path to the committed API Extractor report. Defaults to `docs/public-api/<package name>.api.md`.'
+    required: false
+    default: ''
+  entry:
+    description: 'Source entry point that the report describes.'
+    required: false
+    default: 'src/index.ts'
+  exclude:
+    description: 'Whitespace-separated path prefixes that are never tagged, such as generated code.'
+    required: false
+    default: ''
+
+outputs:
+  tagged:
+    description: 'Number of tags added.'
+    value: ${{ steps.annotate.outputs.tagged }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install TypeScript
+      shell: bash
+      run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix "$RUNNER_TEMP/since-tags" typescript@6.0.3
+
+    - name: Add tags
+      id: annotate
+      uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+      env:
+        VERSION: ${{ inputs.version }}
+        REF: ${{ inputs.ref }}
+        PREVIOUS_REF: ${{ inputs.previous-ref }}
+        REPORT: ${{ inputs.report }}
+        ENTRY: ${{ inputs.entry }}
+        EXCLUDE: ${{ inputs.exclude }}
+      with:
+        script: |
+          const ts = require(`${process.env.RUNNER_TEMP}/since-tags/node_modules/typescript`);
+          const { main } = require('${{ github.action_path }}/index.mts');
+
+          await main({
+              ts,
+              core,
+              env: process.env,
+          });
