@@ -71,22 +71,9 @@ runs:
       run: |
         git checkout "${{ inputs.branch }}"
 
-    - name: Pull latest changes
-      if: ${{ inputs.pull != '' }}
-      shell: bash
-      run: |
-        if [[ "${{ inputs.pull }}" == "true" ]]; then
-          git pull
-        else
-          git pull ${{ inputs.pull }}
-        fi
-
-    - name: Stage files
-      if: ${{ inputs.add != '' }}
-      shell: bash
-      run: |
-        git add ${{ inputs.add }}
-
+    # `main()` pulls, checks for unmerged paths, and stages. Do not stage in an earlier step: `git add`
+    # resolves the unmerged paths that a conflicting autostash leaves behind, and the check then
+    # passes with conflict markers in the staged files.
     - name: Commit through API
       id: commit
       uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0

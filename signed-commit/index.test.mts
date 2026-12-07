@@ -225,8 +225,8 @@ describe('signed commit action', () => {
             // has work to do.
             await pushRemoteCommit('remote_file.txt', 'from remote\n', 'remote: add file');
 
-            // Local change that the action would commit. Staged BEFORE the
-            // pull, mimicking the composite action's "stage → main()" order.
+            // Local change that the action would commit. Staged before the
+            // pull, as on a retry attempt.
             await fs.writeFile(path.join(repoDir, 'local_file.txt'), 'from local\n');
             await doExec(`git add local_file.txt`);
 
@@ -267,6 +267,93 @@ describe('signed commit action', () => {
             expect(Buffer.from(local.contents, 'base64').toString()).toEqual('from local\n');
         });
 
+        it('commits unstaged changes after a successful --rebase --autostash pull', async () => {
+            // The composite action calls `main()` with the changes still
+            // unstaged, so `main()` stages them after the pull.
+            await setUpRemote();
+            await pushRemoteCommit('remote_file.txt', 'from remote\n', 'remote: add file');
+
+            await fs.writeFile(path.join(repoDir, 'local_file.txt'), 'from local\n');
+
+            const fakeCore = {
+                info: () => {}, warning: () => {}, debug: () => {},
+                setOutput: () => {},
+            };
+            const fakeGithub = {
+                graphql: vi.fn(async () => ({ createCommitOnBranch: { commit: { oid: 'a'.repeat(40) } } })),
+            };
+
+            const originalCwd = process.cwd();
+            try {
+                process.chdir(repoDir);
+                await main({
+                    github: fakeGithub as any,
+                    core: fakeCore as any,
+                    env: {
+                        COMMIT_MESSAGE: 'chore: add local file',
+                        REPO: 'apify/actions',
+                        BRANCH: 'main',
+                        ADD: '.',
+                        PULL: '--rebase --autostash',
+                    },
+                });
+            } finally {
+                process.chdir(originalCwd);
+            }
+
+            expect(fakeGithub.graphql).toHaveBeenCalledOnce();
+            const { input: { fileChanges: { additions } } } = fakeGithub.graphql.mock.calls[0][1] as any;
+            expect(additions.map((a: any) => a.path)).toEqual(['local_file.txt']);
+            expect(Buffer.from(additions[0].contents, 'base64').toString()).toEqual('from local\n');
+        });
+
+        it('commits changes staged by the caller after an autostash pull when add is empty', async () => {
+            // `git pull --autostash` restores the caller's staged changes
+            // unstaged, so `main()` has to stage the same paths again.
+            await setUpRemote();
+            await pushRemoteCommit('to_delete.txt', 'to delete\n', 'remote: add file to delete');
+            await doExec(`git pull --ff-only`);
+            await pushRemoteCommit('remote_file.txt', 'from remote\n', 'remote: add file');
+
+            await fs.writeFile(path.join(repoDir, 'local file.txt'), 'from local\n');
+            await fs.writeFile(path.join(repoDir, 'not_staged.txt'), 'not staged\n');
+            await doExec(`\
+                git add 'local file.txt'
+                git rm -q to_delete.txt
+            `);
+
+            const fakeCore = {
+                info: () => {}, warning: () => {}, debug: () => {},
+                setOutput: () => {},
+            };
+            const fakeGithub = {
+                graphql: vi.fn(async () => ({ createCommitOnBranch: { commit: { oid: 'a'.repeat(40) } } })),
+            };
+
+            const originalCwd = process.cwd();
+            try {
+                process.chdir(repoDir);
+                await main({
+                    github: fakeGithub as any,
+                    core: fakeCore as any,
+                    env: {
+                        COMMIT_MESSAGE: 'chore: caller staged',
+                        REPO: 'apify/actions',
+                        BRANCH: 'main',
+                        ADD: '',
+                        PULL: '--rebase --autostash',
+                    },
+                });
+            } finally {
+                process.chdir(originalCwd);
+            }
+
+            expect(fakeGithub.graphql).toHaveBeenCalledOnce();
+            const { input: { fileChanges } } = fakeGithub.graphql.mock.calls[0][1] as any;
+            expect(fileChanges.additions.map((a: any) => a.path)).toEqual(['local file.txt']);
+            expect(fileChanges.deletions).toEqual([{ path: 'to_delete.txt' }]);
+        });
+
         it('throws when --rebase --autostash leaves conflicts after pop', async () => {
             // Reproduces the realistic failure mode that motivated the fix:
             // `git pull --rebase --autostash` fast-forwards (or rebases)
@@ -284,8 +371,8 @@ describe('signed commit action', () => {
             // Remote modifies `shared.txt`.
             await pushRemoteCommit('shared.txt', 'remote version\n', 'remote: modify shared');
 
-            // Locally, the (composite action's) "stage" step stages a
-            // conflicting modification to the same file.
+            // Locally, a conflicting modification to the same file is
+            // staged, as on a retry attempt.
             await fs.writeFile(path.join(repoDir, 'shared.txt'), 'local version\n');
             await doExec(`git add shared.txt`);
 
@@ -315,6 +402,64 @@ describe('signed commit action', () => {
 
             expect(fakeGithub.graphql).not.toHaveBeenCalled();
         });
+
+        it('throws when an unstaged change conflicts with the autostash pop', async () => {
+            // The composite action calls `main()` with the changes still
+            // unstaged, so `main()` pulls before anything is staged. This
+            // covers the conflict check in `main()`; the test below covers
+            // the order of the steps in `action.yml`.
+            await setUpRemote();
+
+            await pushRemoteCommit('shared.txt', 'base\n', 'remote: add shared');
+            await doExec(`git pull --ff-only`);
+            await pushRemoteCommit('shared.txt', 'remote version\n', 'remote: modify shared');
+
+            await fs.writeFile(path.join(repoDir, 'shared.txt'), 'local version\n');
+
+            const fakeCore = {
+                info: () => {}, warning: () => {}, debug: () => {},
+                setOutput: () => {},
+            };
+            const fakeGithub = { graphql: vi.fn() };
+
+            const originalCwd = process.cwd();
+            try {
+                process.chdir(repoDir);
+                await expect(main({
+                    github: fakeGithub as any,
+                    core: fakeCore as any,
+                    env: {
+                        COMMIT_MESSAGE: 'chore: stuff',
+                        REPO: 'apify/actions',
+                        BRANCH: 'main',
+                        ADD: '.',
+                        PULL: '--rebase --autostash',
+                    },
+                })).rejects.toThrow(/merge conflicts|unmerged/i);
+            } finally {
+                process.chdir(originalCwd);
+            }
+
+            expect(fakeGithub.graphql).not.toHaveBeenCalled();
+        });
+    });
+
+    it('does not pull or stage in action.yml before main() runs', async () => {
+        // A `git add` before `main()` resolves the unmerged paths, so the
+        // conflict check in `main()` would pass with conflict markers staged.
+        const actionYml = await fs.readFile(path.join(import.meta.dirname, 'action.yml'), 'utf8');
+        const runsIndex = actionYml.indexOf('\nruns:');
+        const mainStepIndex = actionYml.indexOf('- name: Commit through API');
+        expect(runsIndex).toBeGreaterThan(0);
+        expect(mainStepIndex).toBeGreaterThan(runsIndex);
+
+        const stepsBeforeMain = actionYml
+            .slice(runsIndex, mainStepIndex)
+            .split('\n')
+            .filter((line) => !line.trimStart().startsWith('#'))
+            .join('\n');
+
+        expect(stepsBeforeMain).not.toMatch(/\bgit\b[^\n]*\b(pull|add|stage)\b/);
     });
 
     it('checks file modes and does not throw when correct', async () => {
