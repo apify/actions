@@ -140,6 +140,26 @@ describe('hasMongoCallInDiff', () => {
         expect(hasMongoCallInDiff(patch)).toBe(true);
     });
 
+    it('detects a call with a type argument', () => {
+        const patch = '@@ +1 @@\n+const rows = await Acts2Replica.aggregate<ProjectedStoreActor>([{ $match: { userId } }]);';
+        expect(hasMongoCallInDiff(patch)).toBe(true);
+    });
+
+    it('detects a call with a nested type argument', () => {
+        const patch = "@@ +1 @@\n+const user = await Users.findOne<Pick<User, '_id' | 'username'>>({ _id: id });";
+        expect(hasMongoCallInDiff(patch)).toBe(true);
+    });
+
+    it('detects a call whose type argument spans lines', () => {
+        const patch = [
+            '@@ -0,0 +1,4 @@',
+            '+const user = await Users.findOne<',
+            "+    Pick<User, '_id' | 'username'>",
+            '+>({ _id: id });',
+        ].join('\n');
+        expect(hasMongoCallInDiff(patch)).toBe(true);
+    });
+
     it('detects writes that filter (`updateMany`, `deleteOne`, `bulkWrite`)', () => {
         expect(
             hasMongoCallInDiff('@@ -0,0 +1,1 @@\n+await Users.updateMany({ removedAt: null }, { $set: { x: 1 } });'),
