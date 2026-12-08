@@ -152,7 +152,7 @@ describe('hasMongoCallInDiff', () => {
 
     it('detects a call whose type argument spans lines', () => {
         const patch = [
-            '@@ -0,0 +1,4 @@',
+            '@@ -0,0 +1,3 @@',
             '+const user = await Users.findOne<',
             "+    Pick<User, '_id' | 'username'>",
             '+>({ _id: id });',
