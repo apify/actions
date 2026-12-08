@@ -9,7 +9,8 @@ Composite-action version of the reusable workflow of the same purpose from `apif
 ```
 Validates the current branch (`develop` for a standard release, `master` for a hotfix), checks there is no pending
 release PR, checks `develop` is in sync with the base branch, and creates the release branch with a GitHub App
-installation token (the default GITHUB_TOKEN cannot trigger workflows on the new branch).
+installation token (the default GITHUB_TOKEN cannot trigger workflows on the new branch). The token is either created
+from `github-app-id` and `github-app-private-key`, or passed in directly as `github-token`.
 ```
 
 ## Usage
@@ -25,12 +26,35 @@ jobs:
           github-app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 ```
 
+Or with a token you already have, e.g. from [`get-github-app-token`](../get-github-app-token):
+
+```yaml
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # for get-github-app-token
+    steps:
+      - name: Get app token
+        id: app-token
+        uses: apify/actions/get-github-app-token@main
+        with:
+          app: my-release-bot
+          permissions: |
+            contents: write
+            pull-requests: read
+
+      - uses: apify/actions/create-prod-release@main
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+```
+
 ## Inputs
 
 | Input | Required | Default | Description |
 |---|---|---|---|
 | `release-branch-prefix` | no | `release` | Prefix used for release branch names |
 | `base-branch` | no | `master` | Branch treated as production base (patch releases cut from here) |
-| `github-token` | no | `${{ github.token }}` | Token used to list pull requests, releases and compare branches |
-| `github-app-id` | yes |  | ID or client ID of the GitHub App used to create the release branch |
-| `github-app-private-key` | yes |  | Private key of the GitHub App used to create the release branch |
+| `github-token` | no | `${{ github.token }}` | Token used to list pull requests, releases and compare branches. Without `github-app-id` and `github-app-private-key`, also used to create the release branch: then it must not be the default `GITHUB_TOKEN`, and needs `contents: write`. |
+| `github-app-id` | no |  | ID or client ID of the GitHub App used to create the release branch. Required with `github-app-private-key`, unless `github-token` is given. |
+| `github-app-private-key` | no |  | Private key of the GitHub App used to create the release branch. Required with `github-app-id`, unless `github-token` is given. |

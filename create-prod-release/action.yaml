@@ -3,7 +3,8 @@ description: "Create a new release branch, the first step for deployment to stag
 
 # Validates the current branch (`develop` for a standard release, `master` for a hotfix), checks there is no pending
 # release PR, checks `develop` is in sync with the base branch, and creates the release branch with a GitHub App
-# installation token (the default GITHUB_TOKEN cannot trigger workflows on the new branch).
+# installation token (the default GITHUB_TOKEN cannot trigger workflows on the new branch). The token is either created
+# from `github-app-id` and `github-app-private-key`, or passed in directly as `github-token`.
 
 inputs:
   release-branch-prefix:
@@ -15,19 +16,38 @@ inputs:
     required: false
     default: master
   github-token:
-    description: "Token used to list pull requests, releases and compare branches"
+    description: "Token used to list pull requests, releases and compare branches. Without `github-app-id` and `github-app-private-key`, also used to create the release branch: then it must not be the default GITHUB_TOKEN, and needs `contents: write`."
     required: false
     default: ${{ github.token }}
   github-app-id:
-    description: "ID or client ID of the GitHub App used to create the release branch"
-    required: true
+    description: "ID or client ID of the GitHub App used to create the release branch. Required with `github-app-private-key`, unless `github-token` is given."
+    required: false
+    default: ""
   github-app-private-key:
-    description: "Private key of the GitHub App used to create the release branch"
-    required: true
+    description: "Private key of the GitHub App used to create the release branch. Required with `github-app-id`, unless `github-token` is given."
+    required: false
+    default: ""
 
 runs:
   using: "composite"
   steps:
+    - name: Check the token inputs
+      shell: bash
+      env:
+        HAS_APP_ID: ${{ inputs.github-app-id != '' }}
+        HAS_APP_PRIVATE_KEY: ${{ inputs.github-app-private-key != '' }}
+        HAS_OWN_TOKEN: ${{ inputs.github-token != github.token }}
+      run: |
+        if [ "$HAS_APP_ID" != "$HAS_APP_PRIVATE_KEY" ]; then
+          echo "::error::'github-app-id' and 'github-app-private-key' must be given together."
+          exit 1
+        fi
+        # The default GITHUB_TOKEN would create the branch, but trigger no workflows on it.
+        if [ "$HAS_APP_ID" != "true" ] && [ "$HAS_OWN_TOKEN" != "true" ]; then
+          echo "::error::Give either 'github-app-id' and 'github-app-private-key', or a 'github-token' other than the default GITHUB_TOKEN, which cannot trigger workflows on the release branch."
+          exit 1
+        fi
+
     - name: Ensure workflow runs on develop or master
       shell: bash
       env:
@@ -86,6 +106,7 @@ runs:
     # The default GITHUB_TOKEN cannot trigger workflows on the new release branch.
     - name: Create GitHub App token
       id: app-token
+      if: inputs.github-app-id != ''
       uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
       with:
         client-id: ${{ inputs.github-app-id }}
@@ -98,7 +119,7 @@ runs:
         RELEASE_BRANCH_PREFIX: ${{ inputs.release-branch-prefix }}
         CURRENT_BRANCH: ${{ github.head_ref || github.ref_name }}
       with:
-        github-token: ${{ steps.app-token.outputs.token }}
+        github-token: ${{ steps.app-token.outputs.token || inputs.github-token }}
         script: |
           const VERSION_REGEX = /^v(\d+)\.(\d+)\.(\d+)/;
 
