@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.12.0](https://github.com/apify/actions/compare/v1.11.0...v1.12.0) (2026-12-08)
+
+
+### Features
+
+* **sync-branches:** Add instructions to use merge commits when merging branch syncing PR ([c11b27e](https://github.com/apify/actions/commit/c11b27ee40c30a3803f309cce268f148a863e4ee))
+
+
+### Bug Fixes
+
+* **signed-commit:** fail when the autostash pull conflicts ([#65](https://github.com/apify/actions/issues/65)) ([64682e8](https://github.com/apify/actions/commit/64682e8e713f1b7168ae5f7583c09707d54a4c48))
+
 ## [1.11.0](https://github.com/apify/actions/compare/v1.10.0...v1.11.0) (2026-12-03)
 
 
