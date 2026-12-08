@@ -302,7 +302,7 @@ describe('signed commit action', () => {
             }
 
             expect(fakeGithub.graphql).toHaveBeenCalledOnce();
-            const { input: { fileChanges: { additions } } } = fakeGithub.graphql.mock.calls[0][1] as any;
+            const { input: { fileChanges: { additions } } } = (fakeGithub.graphql.mock.calls[0] as any)[1];
             expect(additions.map((a: any) => a.path)).toEqual(['local_file.txt']);
             expect(Buffer.from(additions[0].contents, 'base64').toString()).toEqual('from local\n');
         });
@@ -349,7 +349,7 @@ describe('signed commit action', () => {
             }
 
             expect(fakeGithub.graphql).toHaveBeenCalledOnce();
-            const { input: { fileChanges } } = fakeGithub.graphql.mock.calls[0][1] as any;
+            const { input: { fileChanges } } = (fakeGithub.graphql.mock.calls[0] as any)[1];
             expect(fileChanges.additions.map((a: any) => a.path)).toEqual(['local file.txt']);
             expect(fileChanges.deletions).toEqual([{ path: 'to_delete.txt' }]);
         });
