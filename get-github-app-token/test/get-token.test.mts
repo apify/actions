@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getToken, parsePermissions, parseRepositories, SERVER_URL, type GetTokenCore } from '../src/get-token.mts';
 
 const INPUTS: Record<string, string> = {
-    'app-id': '12345',
+    app: 'release-bot',
 };
 
 function setup(responses: (Response | Error)[], inputs: Record<string, string> = INPUTS) {
@@ -61,7 +61,7 @@ describe('get-github-app-token action', () => {
         expect(url).toBe(`${SERVER_URL}/token`);
         expect(init.method).toBe('POST');
         expect((init.headers as Record<string, string>).authorization).toBe('Bearer oidc-token');
-        expect(JSON.parse(init.body as string)).toEqual({ app_id: '12345', repositories: ['current-repo'] });
+        expect(JSON.parse(init.body as string)).toEqual({ app_slug: 'release-bot', repositories: ['current-repo'] });
         expect(init.signal, 'the request must have a timeout').toBeInstanceOf(AbortSignal);
 
         expect(core.setSecret.mock.calls).toEqual([['ghs_secret']]);
@@ -71,15 +71,18 @@ describe('get-github-app-token action', () => {
         expect(JSON.stringify(core.info.mock.calls)).not.toContain('ghs_secret');
     });
 
-    it('requires the app-id input', async () => {
-        const { core } = setup([], { ...INPUTS, 'app-id': '' });
-        await expect(finish(getToken(core))).rejects.toThrow(/"app-id" input is required/);
+    it('requires the app input', async () => {
+        const { core } = setup([], { ...INPUTS, app: '' });
+        await expect(finish(getToken(core))).rejects.toThrow(/"app" input is required/);
     });
 
-    it('requires a numeric app ID, not a slug', async () => {
-        const { core } = setup([], { ...INPUTS, 'app-id': 'release-bot' });
-        await expect(finish(getToken(core))).rejects.toThrow(/must be the numeric ID/);
-        expect(core.getIDToken.mock.calls).toEqual([]);
+    it('requires the slug of the app, not its name or URL', async () => {
+        for (const value of ['Release Bot', 'https://github.com/apps/release-bot']) {
+            const { core } = setup([], { ...INPUTS, app: value });
+            await expect(finish(getToken(core))).rejects.toThrow(/must be the slug of a GitHub App/);
+            expect(core.getIDToken.mock.calls).toEqual([]);
+            vi.restoreAllMocks();
+        }
     });
 
     it('explains a refusal and does not retry it', async () => {
@@ -117,7 +120,7 @@ describe('get-github-app-token action', () => {
 
         const [, init] = fetched.mock.calls[0] as unknown as [string, RequestInit];
         expect(JSON.parse(init.body as string)).toEqual({
-            app_id: '12345',
+            app_slug: 'release-bot',
             repositories: ['example-repo', 'other.repo'],
             permissions: { contents: 'read', pull_requests: 'write' },
         });

@@ -4,7 +4,7 @@ Gets a short-lived GitHub App installation token for a workflow, without storing
 
 The action proves the workflow's identity with a GitHub OIDC token and exchanges it at a
 [github-app-oidc-server](https://github.com/apify/github-app-oidc-server),
-which issues the token only if the policy file in the workflow's own repository allows it.
+which issues the token only if the policies of the repositories the token is for allow it.
 The token is revoked automatically when the job ends.
 
 The token server is running at `https://github-app-oidc.apify.dev`. The URL is fixed
@@ -24,20 +24,20 @@ jobs:
         id: app-token
         uses: apify/actions/get-github-app-token@main
         with:
-          app-id: 1234567
+          app: my-release-bot
 
       - uses: actions/checkout@v6
         with:
           token: ${{ steps.app-token.outputs.token }}
 ```
 
-By default the token works only on the repository the workflow runs in, with everything the policy of that repository lets the workflow have.
+By default the token works only on the repository the workflow runs in, with everything the policies let the workflow have there.
 To use it on other repositories, list them all in the `repositories` input (include the current one if the job needs it too), and ask only for the permissions the job needs with the `permissions` input:
 
 ```yaml
       - uses: apify/actions/get-github-app-token@main
         with:
-          app-id: 1234567
+          app: my-release-bot
           repositories: example-repo
           permissions: |
             contents: read
@@ -46,11 +46,15 @@ To use it on other repositories, list them all in the `repositories` input (incl
 
 Each repository the token is for must:
 
-- have the app installed, and also the token server's "verifier" app, which reads the policy;
-- allow the workflow in `.github/app-token-policy.yaml` on its default branch. See the server's README for the policy format.
+- belong to an organization: the server issues no tokens for repositories of a user account;
+- have the app installed, and also the token server's "verifier" app, which reads the policies;
+- allow the workflow, either in its own `.github/app-token-policy.yaml` on its default branch, or through the
+  organization policy of the token server, which covers every repository and takes precedence.
+  See the [server's README](https://github.com/apify/github-app-oidc-server#policy-file) for the policy format.
 
 The policy which counts is the one of each repository the token is for, not of the one the workflow runs in.
 A token can be for at most 10 repositories, all of the same owner as the calling one.
+Policies name the app by its slug too, so renaming the app breaks both them and the `app` input until they are updated.
 
 > [!WARNING]
 > Limiting a token to repositories only limits its repository permissions. Organization or account permissions of the
@@ -62,7 +66,7 @@ A token can be for at most 10 repositories, all of the same owner as the calling
 
 | Input | Required | Default | Description |
 |---|---|---|---|
-| `app-id` | yes | | ID of the GitHub App to get a token for. Shown on the app's settings page. |
+| `app` | yes | | Slug of the GitHub App to get a token for: the name in its URL, as in `https://github.com/apps/<slug>`. |
 | `repositories` | no | the repository the workflow runs in | Names of the repositories to limit the token to, at most 10, without the owner, separated by commas or newlines. |
 | `permissions` | no | everything the policies of the repositories allow | Permissions to limit the token to, as `<permission>: <read\|write\|admin>` pairs separated by commas or newlines. |
 

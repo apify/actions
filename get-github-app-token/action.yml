@@ -2,8 +2,8 @@ name: Get GitHub App token
 description: Exchanges the workflow's OIDC identity for a short-lived GitHub App installation token. No app private key is stored in GitHub.
 
 inputs:
-  app-id:
-    description: 'ID of the GitHub App to get a token for.'
+  app:
+    description: 'Slug of the GitHub App to get a token for: the name in its URL, as in https://github.com/apps/<slug>.'
     required: true
   repositories:
     description: 'Names of the repositories the token should be limited to, at most 10, without the owner, separated by commas or newlines. Defaults to the repository the workflow runs in.'

@@ -37,8 +37,8 @@ describe('core', () => {
     });
 
     it('reads inputs the way the runner passes them', () => {
-        const { core } = setup({ 'INPUT_APP-ID': ' 12345 ', INPUT_PERMISSIONS: 'contents: read\n' });
-        expect(core.getInput('app-id')).toBe('12345');
+        const { core } = setup({ INPUT_APP: ' release-bot ', INPUT_PERMISSIONS: 'contents: read\n' });
+        expect(core.getInput('app')).toBe('release-bot');
         expect(core.getInput('permissions')).toBe('contents: read');
         expect(core.getInput('repositories')).toBe('');
     });

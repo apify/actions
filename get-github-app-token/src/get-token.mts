@@ -116,8 +116,11 @@ export async function getToken(
     /** The repository the workflow runs in, as `owner/name`. */
     currentRepository = process.env.GITHUB_REPOSITORY,
 ): Promise<void> {
-    const appId = requiredInput(core, 'app-id');
-    if (!/^\d+$/.test(appId)) throw new Error(`The "app-id" input must be the numeric ID of a GitHub App, got "${appId}"`);
+    const appSlug = requiredInput(core, 'app');
+    // The same check as the token server's: the name in the URL of the app, as in https://github.com/apps/<slug>.
+    if (!/^[a-z0-9-]{1,100}$/i.test(appSlug)) {
+        throw new Error(`The "app" input must be the slug of a GitHub App, as in https://github.com/apps/<slug>, got "${appSlug}"`);
+    }
     // Without the input, the token is limited to the repository the workflow runs in.
     const repositories = parseRepositories(core.getInput('repositories')) ?? [currentRepositoryName(currentRepository)];
     // Optional, without it the token has all the permissions of the app.
@@ -143,7 +146,7 @@ export async function getToken(
                     authorization: `Bearer ${idToken}`,
                     'content-type': 'application/json',
                 },
-                body: JSON.stringify({ app_id: appId, repositories, permissions }),
+                body: JSON.stringify({ app_slug: appSlug, repositories, permissions }),
                 signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
             });
             failure = `HTTP ${response.status}`;
@@ -164,7 +167,7 @@ export async function getToken(
                 `repositories: ${repositories.join(', ')}`,
                 permissions && `permissions: ${Object.entries(permissions).map(([name, level]) => `${name}: ${level}`).join(', ')}`,
             ].filter(Boolean).join('; ');
-            core.info(`Got a token for the app ${appId} (${limits}), expires at ${body.expires_at}`);
+            core.info(`Got a token for the app ${appSlug} (${limits}), expires at ${body.expires_at}`);
             return;
         }
 
