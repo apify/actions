@@ -1,0 +1,30 @@
+name: Get GitHub App token
+description: Exchanges the workflow's OIDC identity for a short-lived GitHub App installation token. No app private key is stored in GitHub.
+
+inputs:
+  app-id:
+    description: 'ID of the GitHub App to get a token for.'
+    required: true
+  repositories:
+    description: 'Names of the repositories the token should be limited to, at most 10, without the owner, separated by commas or newlines. Defaults to the repository the workflow runs in.'
+    required: false
+    default: ''
+  permissions:
+    description: 'Permissions the token should be limited to, as `<permission>: <read|write|admin>` pairs separated by commas or newlines, e.g. `contents: read`. Defaults to everything the policies of the repositories allow.'
+    required: false
+    default: ''
+
+outputs:
+  token:
+    description: 'The GitHub App installation token. It is revoked when the job ends.'
+  expires-at:
+    description: 'When the token expires (ISO 8601), unless it is revoked earlier.'
+
+# The runner executes the TypeScript files directly, Node.js 24 strips the types on its own.
+# There is no build step and no dependency to install.
+runs:
+  using: node24
+  main: src/main.mts
+  # Revokes the token, also when the job failed or was cancelled.
+  post: src/post.mts
+  post-if: always()

@@ -1,0 +1,97 @@
+# `get-github-app-token` GitHub Action
+
+Gets a short-lived GitHub App installation token for a workflow, without storing the app's private key in GitHub secrets.
+
+The action proves the workflow's identity with a GitHub OIDC token and exchanges it at a
+[github-app-oidc-server](https://github.com/apify/github-app-oidc-server),
+which issues the token only if the policy file in the workflow's own repository allows it.
+The token is revoked automatically when the job ends.
+
+The token server is running at `https://github-app-oidc.apify.dev`. The URL is fixed
+in [get-token.mts](src/get-token.mts), there is no input for it.
+
+## Usage
+
+```yaml
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # required to get the OIDC token
+      contents: read
+    steps:
+      - name: Get app token
+        id: app-token
+        uses: apify/actions/get-github-app-token@main
+        with:
+          app-id: 1234567
+
+      - uses: actions/checkout@v6
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+```
+
+By default the token works only on the repository the workflow runs in, with everything the policy of that repository lets the workflow have.
+To use it on other repositories, list them all in the `repositories` input (include the current one if the job needs it too), and ask only for the permissions the job needs with the `permissions` input:
+
+```yaml
+      - uses: apify/actions/get-github-app-token@main
+        with:
+          app-id: 1234567
+          repositories: example-repo
+          permissions: |
+            contents: read
+            pull-requests: write
+```
+
+Each repository the token is for must:
+
+- have the app installed, and also the token server's "verifier" app, which reads the policy;
+- allow the workflow in `.github/app-token-policy.yaml` on its default branch. See the server's README for the policy format.
+
+The policy which counts is the one of each repository the token is for, not of the one the workflow runs in.
+A token can be for at most 10 repositories, all of the same owner as the calling one.
+
+> [!WARNING]
+> Limiting a token to repositories only limits its repository permissions. Organization or account permissions of the
+> app (members, organization secrets and the like) work across the whole owner, and a policy rule without `permissions`
+> lets the token carry all of them. For an app with such permissions, give every rule an explicit `permissions` list,
+> and ask only for what the job needs with the `permissions` input.
+
+## Inputs
+
+| Input | Required | Default | Description |
+|---|---|---|---|
+| `app-id` | yes | | ID of the GitHub App to get a token for. Shown on the app's settings page. |
+| `repositories` | no | the repository the workflow runs in | Names of the repositories to limit the token to, at most 10, without the owner, separated by commas or newlines. |
+| `permissions` | no | everything the policies of the repositories allow | Permissions to limit the token to, as `<permission>: <read\|write\|admin>` pairs separated by commas or newlines. |
+
+## Outputs
+
+| Output | Description |
+|---|---|
+| `token` | The installation token. It is masked in logs. |
+| `expires-at` | When the token expires (ISO 8601), unless it is revoked earlier. |
+
+## How it is built
+
+The action is a JavaScript action with a `main` and a `post` step, written in TypeScript without a build step:
+the runner's Node.js 24 runs [main.mts](src/main.mts) and [post.mts](src/post.mts) directly and strips the types itself.
+
+- [get-token.mts](src/get-token.mts) gets the token from the token server and remembers it for the post step.
+- [revoke-token.mts](src/revoke-token.mts) revokes it when the job ends, also when the job failed or was cancelled.
+- [core.mts](src/core.mts) holds the few runner commands the action needs (inputs, outputs, masking, OIDC token),
+  so there are no dependencies to install or bundle.
+
+Everything is in this one repository at one ref, so pinning the action to a commit pins all of it.
+
+## Development
+
+The action has no `package.json` of its own; the tooling is in the repository root. Run from there:
+
+```bash
+pnpm install
+pnpm type-check
+pnpm lint
+pnpm test
+```
