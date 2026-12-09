@@ -50,16 +50,6 @@ export function parseRepositories(value: string): string[] | undefined {
     return repositories.length > 0 ? repositories : undefined;
 }
 
-/** Parses the "owner" input: an organization or user, for a token for the whole installation of the app there. */
-export function parseOwner(value: string): string | undefined {
-    if (!value) return undefined;
-    // The same check as the token server's.
-    if (!/^[A-Za-z0-9-]+$/.test(value)) {
-        throw new Error(`The "owner" input must be the name of an organization or a user, got "${value}"`);
-    }
-    return value;
-}
-
 /** The name of the repository the workflow runs in, without the owner. */
 function currentRepositoryName(repository: string | undefined): string {
     const name = repository?.split('/')[1];
@@ -131,15 +121,8 @@ export async function getToken(
     if (!/^[a-z0-9-]{1,100}$/i.test(app)) {
         throw new Error(`The "app" input must be the slug of a GitHub App, as in https://github.com/apps/<slug>, got "${app}"`);
     }
-    // With an owner, the token is for the whole installation of the app there, which only the organization policy of
-    // the token server allows. Otherwise it is for some repositories of the owner of the workflow.
-    const owner = parseOwner(core.getInput('owner'));
-    const listedRepositories = parseRepositories(core.getInput('repositories'));
-    if (owner && listedRepositories) {
-        throw new Error('The "owner" input asks for a token for the whole installation of the app, it cannot be used with "repositories"');
-    }
-    // Without either input, the token is limited to the repository the workflow runs in.
-    const repositories = owner ? undefined : listedRepositories ?? [currentRepositoryName(currentRepository)];
+    // Without the input, the token is limited to the repository the workflow runs in.
+    const repositories = parseRepositories(core.getInput('repositories')) ?? [currentRepositoryName(currentRepository)];
     // Optional, without it the token gets everything the policies allow.
     const permissions = parsePermissions(core.getInput('permissions'));
 
@@ -163,7 +146,7 @@ export async function getToken(
                     authorization: `Bearer ${idToken}`,
                     'content-type': 'application/json',
                 },
-                body: JSON.stringify({ app, owner, repositories, permissions }),
+                body: JSON.stringify({ app, repositories, permissions }),
                 signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
             });
             failure = `HTTP ${response.status}`;
@@ -181,7 +164,7 @@ export async function getToken(
             core.saveState('token', body.token);
 
             const limits = [
-                repositories ? `repositories: ${repositories.join(', ')}` : `the whole installation for ${owner}`,
+                `repositories: ${repositories.join(', ')}`,
                 permissions && `permissions: ${Object.entries(permissions).map(([name, level]) => `${name}: ${level}`).join(', ')}`,
             ].filter(Boolean).join('; ');
             core.info(`Got a token for the app ${app} (${limits}), expires at ${body.expires_at}`);
