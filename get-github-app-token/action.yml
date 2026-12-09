@@ -9,6 +9,10 @@ inputs:
     description: 'Names of the repositories the token should be limited to, at most 10, without the owner, separated by commas or newlines. Defaults to the repository the workflow runs in.'
     required: false
     default: ''
+  owner:
+    description: 'An organization or user, which can be another one than the owner of the workflow, to get a token for the whole installation of the app for, in place of `repositories`. Only the organization policy of the token server can allow it.'
+    required: false
+    default: ''
   permissions:
     description: 'Permissions the token should be limited to, as `<permission>: <read|write|admin>` pairs separated by commas or newlines, e.g. `contents: read`. Defaults to everything the policies of the repositories allow.'
     required: false

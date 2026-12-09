@@ -90,12 +90,33 @@ for all the keys of a rule and what to watch out for.
 > lets the token carry all of them. For an app with such permissions, give every rule an explicit `permissions` list,
 > and ask only for what the job needs with the `permissions` input.
 
+### Tokens for a whole installation
+
+With `owner` in place of `repositories`, the token is for every repository the app is installed on for that
+organization or user, which can be another one than the owner of the workflow. It is meant for what many repositories
+need from one place, such as reading the packages of an organization which only holds packages:
+
+```yaml
+      - uses: apify/actions/get-github-app-token@main
+        with:
+          app: my-packages-installer
+          owner: my-packages-org
+          permissions: |
+            packages: read
+```
+
+No policy of a repository can allow such a token, only a rule with `owner` and `installation` in the
+[organization policy](https://github.com/apify/github-app-oidc-server#tokens-for-a-whole-installation) of the token
+server. That rule always limits the permissions of the token, and lets every workflow of the owner it names get one,
+unless it is narrowed with `refs`, `environments` or `events`.
+
 ## Inputs
 
 | Input | Required | Default | Description |
 |---|---|---|---|
 | `app` | yes | | Slug of the GitHub App to get a token for, as the token server's `apps.yaml` lists it: the name in its URL, as in `https://github.com/apps/<slug>`. |
 | `repositories` | no | the repository the workflow runs in | Names of the repositories to limit the token to, at most 10, without the owner, separated by commas or newlines. |
+| `owner` | no | | An organization or user to get a token for the whole installation of the app for, in place of `repositories`. See [tokens for a whole installation](#tokens-for-a-whole-installation). |
 | `permissions` | no | everything the policies of the repositories allow | Permissions to limit the token to, as `<permission>: <read\|write\|admin>` pairs separated by commas or newlines. |
 
 ## Outputs

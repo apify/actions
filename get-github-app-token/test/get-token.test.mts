@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getToken, parsePermissions, parseRepositories, SERVER_URL, type GetTokenCore } from '../src/get-token.mts';
+import { getToken, parseOwner, parsePermissions, parseRepositories, SERVER_URL, type GetTokenCore } from '../src/get-token.mts';
 
 const INPUTS: Record<string, string> = {
     app: 'release-bot',
@@ -138,6 +138,33 @@ describe('get-github-app-token action', () => {
         vi.stubEnv('GITHUB_REPOSITORY', undefined);
         await expect(finish(getToken(core))).rejects.toThrow(/GITHUB_REPOSITORY is not set/);
         expect(fetched).not.toHaveBeenCalled();
+    });
+
+    it('asks for a token for the whole installation of the app for an owner', async () => {
+        const { core, fetched } = setup([success()], { ...INPUTS, owner: 'packages-org', permissions: 'packages: read' });
+        vi.stubEnv('GITHUB_REPOSITORY', undefined);
+        await finish(getToken(core));
+
+        const [, init] = fetched.mock.calls[0] as unknown as [string, RequestInit];
+        // Without repositories: the token is for every repository of the installation.
+        expect(JSON.parse(init.body as string)).toEqual({
+            app: 'release-bot',
+            owner: 'packages-org',
+            permissions: { packages: 'read' },
+        });
+        expect(String(core.info.mock.calls[0]![0])).toMatch(/\(the whole installation for packages-org; permissions: packages: read\)/);
+    });
+
+    it('refuses an owner together with repositories before asking for an OIDC token', async () => {
+        const { core } = setup([], { ...INPUTS, owner: 'packages-org', repositories: 'example-repo' });
+        await expect(finish(getToken(core))).rejects.toThrow(/cannot be used with "repositories"/);
+        expect(core.getIDToken.mock.calls).toEqual([]);
+    });
+
+    it('parses the owner input', () => {
+        expect(parseOwner('')).toBeUndefined();
+        expect(parseOwner('packages-org')).toBe('packages-org');
+        expect(() => parseOwner('acme/repo')).toThrow(/name of an organization or a user/);
     });
 
     it('parses the repositories input', () => {
