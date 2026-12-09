@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/apify/actions/compare/v1.13.0...v1.14.0) (2026-12-09)
+
+
+### Features
+
+* **get-github-app-token:** Remove support for cross-org token requests ([24d73b0](https://github.com/apify/actions/commit/24d73b02e5be496a58bd6422f40b4a6c29cf9880))
+
 ## [1.13.0](https://github.com/apify/actions/compare/v1.12.0...v1.13.0) (2026-12-09)
 
 
