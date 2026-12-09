@@ -44,9 +44,9 @@ To use it on other repositories, list them all in the `repositories` input (incl
             pull-requests: write
 ```
 
-Each repository the token is for must:
+The app must be one of the apps of the token server, listed by their slugs in its
+[`apps.yaml`](https://github.com/apify/github-app-oidc-server/blob/main/apps.yaml). Each repository the token is for must:
 
-- belong to an organization: the server issues no tokens for repositories of a user account;
 - have the app installed, and also the token server's "verifier" app, which reads the policies;
 - allow the workflow, either in its own `.github/app-token-policy.yaml` on its default branch, or through the
   organization policy of the token server, which covers every repository and takes precedence.
@@ -54,7 +54,35 @@ Each repository the token is for must:
 
 The policy which counts is the one of each repository the token is for, not of the one the workflow runs in.
 A token can be for at most 10 repositories, all of the same owner as the calling one.
-Policies name the app by its slug too, so renaming the app breaks both them and the `app` input until they are updated.
+
+For example, this `.github/app-token-policy.yaml` in `example-org/example-repo` lets its own release workflow get a
+token of `my-release-bot` for it, and lets the deploy workflow of `example-org/deployer` get one which may only read
+its code and write to its pull requests, as the second step above asks for:
+
+```yaml
+version: 1
+apps:
+  my-release-bot:
+    # The release workflow of this repository, on main and on version tags.
+    - workflow: .github/workflows/release.yml
+      refs:
+        - refs/heads/main
+        - refs/tags/v*
+
+    # The deploy workflow of another repository of the same owner, on its main branch.
+    - repository: example-org/deployer
+      workflow: .github/workflows/deploy.yml
+      refs:
+        - refs/heads/main
+      permissions:
+        contents: read
+        pull_requests: write
+```
+
+Policies name the permissions the way GitHub does, with underscores (`pull_requests`), while the `permissions` input
+of this action takes dashes as well. A rule without `refs` or `environments` matches the workflow on any branch, so
+anyone who can push a branch could get the token: see the [server's README](https://github.com/apify/github-app-oidc-server#policy-file)
+for all the keys of a rule and what to watch out for.
 
 > [!WARNING]
 > Limiting a token to repositories only limits its repository permissions. Organization or account permissions of the
@@ -66,7 +94,7 @@ Policies name the app by its slug too, so renaming the app breaks both them and 
 
 | Input | Required | Default | Description |
 |---|---|---|---|
-| `app` | yes | | Slug of the GitHub App to get a token for: the name in its URL, as in `https://github.com/apps/<slug>`. |
+| `app` | yes | | Slug of the GitHub App to get a token for, as the token server's `apps.yaml` lists it: the name in its URL, as in `https://github.com/apps/<slug>`. |
 | `repositories` | no | the repository the workflow runs in | Names of the repositories to limit the token to, at most 10, without the owner, separated by commas or newlines. |
 | `permissions` | no | everything the policies of the repositories allow | Permissions to limit the token to, as `<permission>: <read\|write\|admin>` pairs separated by commas or newlines. |
 

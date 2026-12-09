@@ -61,7 +61,7 @@ describe('get-github-app-token action', () => {
         expect(url).toBe(`${SERVER_URL}/token`);
         expect(init.method).toBe('POST');
         expect((init.headers as Record<string, string>).authorization).toBe('Bearer oidc-token');
-        expect(JSON.parse(init.body as string)).toEqual({ app_slug: 'release-bot', repositories: ['current-repo'] });
+        expect(JSON.parse(init.body as string)).toEqual({ app: 'release-bot', repositories: ['current-repo'] });
         expect(init.signal, 'the request must have a timeout').toBeInstanceOf(AbortSignal);
 
         expect(core.setSecret.mock.calls).toEqual([['ghs_secret']]);
@@ -120,7 +120,7 @@ describe('get-github-app-token action', () => {
 
         const [, init] = fetched.mock.calls[0] as unknown as [string, RequestInit];
         expect(JSON.parse(init.body as string)).toEqual({
-            app_slug: 'release-bot',
+            app: 'release-bot',
             repositories: ['example-repo', 'other.repo'],
             permissions: { contents: 'read', pull_requests: 'write' },
         });
