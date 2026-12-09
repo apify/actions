@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.13.0](https://github.com/apify/actions/compare/v1.12.0...v1.13.0) (2026-12-09)
+
+
+### Features
+
+* Add `get-github-app-token` action ([031f19e](https://github.com/apify/actions/commit/031f19e0a6854fcf41ae1a963c0f7b8f1b9a960d))
+* **create-prod-release:** Allow passing GitHub token directly instead of generating it through app ([0f65e5d](https://github.com/apify/actions/commit/0f65e5d29e6fd0033c92653064b8885a7f387267))
+* **get-github-app-token:** Add option to get tokens across organizations ([69897d8](https://github.com/apify/actions/commit/69897d8234669b4c9731c46d82d24b677836a992))
+* **get-github-app-token:** Identify apps by slug, not ID ([8f06c9b](https://github.com/apify/actions/commit/8f06c9b2ebbb19cadb7bdb33248debdfc0ba3956))
+* **get-github-app-token:** Update to latest policy file format ([90c4642](https://github.com/apify/actions/commit/90c4642c08c4bb4498a0b6759ee308dbc12dc3fc))
+
+
+### Bug Fixes
+
+* fix tests, lint ([3ea17fd](https://github.com/apify/actions/commit/3ea17fd9a374f1a84842b56daa334f8dfb6db0c7))
+
 ## [1.12.0](https://github.com/apify/actions/compare/v1.11.0...v1.12.0) (2026-12-08)
 
 
