@@ -6,7 +6,7 @@ inputs:
     description: 'Slug of the GitHub App to get a token for, as the apps.yaml of the token server lists it: the name in its URL, as in https://github.com/apps/<slug>.'
     required: true
   repositories:
-    description: 'Names of the repositories the token should be limited to, at most 10, without the owner, separated by commas or newlines. Defaults to the repository the workflow runs in.'
+    description: 'Names of the repositories the token should be limited to, at most 20, without the owner, separated by commas or newlines. Defaults to the repository the workflow runs in.'
     required: false
     default: ''
   permissions:
