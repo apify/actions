@@ -16,7 +16,7 @@ export type GetTokenCore = Pick<Core, 'getInput' | 'getIDToken' | 'setSecret' | 
 export const SERVER_URL = 'https://github-app-oidc.apify.dev';
 
 /** The most repositories the token server issues one token for. */
-const MAX_REPOSITORIES = 10;
+const MAX_REPOSITORIES = 20;
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 2000;
 /** How long one request to the token server may take. Without it, a server which stops answering holds the job for minutes. */
