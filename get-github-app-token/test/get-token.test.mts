@@ -146,8 +146,8 @@ describe('get-github-app-token action', () => {
         expect(parseRepositories('a\nb , c,\n')).toEqual(['a', 'b', 'c']);
         expect(() => parseRepositories('acme/repo')).toThrow(/without the owner/);
         expect(() => parseRepositories('..')).toThrow(/without the owner/);
-        expect(parseRepositories(Array.from({ length: 20 }, (_, i) => `repo-${i}`).join(','))).toHaveLength(20);
-        expect(() => parseRepositories(Array.from({ length: 21 }, (_, i) => `repo-${i}`).join(','))).toThrow(/at most 20 repositories, got 21/);
+        expect(parseRepositories(Array.from({ length: 30 }, (_, i) => `repo-${i}`).join(','))).toHaveLength(30);
+        expect(() => parseRepositories(Array.from({ length: 31 }, (_, i) => `repo-${i}`).join(','))).toThrow(/at most 30 repositories, got 31/);
     });
 
     it('parses the permissions input', () => {
