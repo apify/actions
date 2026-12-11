@@ -5,6 +5,6 @@ This action prepares package contents for a PyPI upload. The upload itself canno
 ## Inputs
 
 - **package_name**: Name of the package in PyPI
-- **version_number**: Version of the package (no leading "v")
+- **version_number**: Version of the package (no leading "v"). The action writes it to `pyproject.toml` before the build, so `ref` doesn't need to contain the version bump
 - **is_prerelease**: If a non-empty string is passed, a pre-release is made (a beta suffix is added to the version)
 - **ref**: A git commit identifier that targets the up-to-date source
