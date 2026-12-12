@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/apify/actions/compare/v1.15.0...v1.16.0) (2026-12-12)
+
+
+### Features
+
+* **get-github-app-token:** Allow tokens for up to 30 repositories ([#75](https://github.com/apify/actions/issues/75)) ([be6be33](https://github.com/apify/actions/commit/be6be33552f17bbeb1287f36010d06ba52999648))
+
 ## [1.15.0](https://github.com/apify/actions/compare/v1.14.0...v1.15.0) (2026-12-10)
 
 
