@@ -175,7 +175,8 @@ runs:
           # If there are no commits that increase semver, break.
           # In a repo with no tags yet there is always something to release, and
           # git describe would fail with a non-zero exit - guard against that.
-          if latest_tag=$(git describe --tags --abbrev=0 2> /dev/null) && [[ "$latest_tag" = "v${version_number}" ]]; then
+          # Run inside the checked-out repo: this step's directory is the workspace root, which isn't a repo unless the caller checked one out.
+          if latest_tag=$(git -C "$GIT_CLIFF_REPOSITORY" describe --tags --abbrev=0 2> /dev/null) && [[ "$latest_tag" = "v${version_number}" ]]; then
             echo "::error title=Nothing to release::There were no commits that trigger a version bump since the last release"
             exit 1
           fi
