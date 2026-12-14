@@ -35,9 +35,19 @@ function parseList(value: string): string[] {
     return value.split(/[\n,]/).map((item) => item.trim()).filter(Boolean);
 }
 
-/** Parses the "repositories" input: repository names, without the owner. */
-export function parseRepositories(value: string): string[] | undefined {
+/** The "repositories" input which asks for a token for every repository the app is installed on. */
+export const ALL_REPOSITORIES = '*';
+
+/**
+ * Parses the "repositories" input: repository names, without the owner, or `*` alone for every repository the app is
+ * installed on.
+ */
+export function parseRepositories(value: string): string[] | typeof ALL_REPOSITORIES | undefined {
     const repositories = parseList(value);
+    if (repositories.includes(ALL_REPOSITORIES)) {
+        if (repositories.length > 1) throw new Error('The "repositories" input must be either "*" alone or repository names, not both');
+        return ALL_REPOSITORIES;
+    }
     for (const name of repositories) {
         // `.` and `..` would lead elsewhere in the paths of the GitHub API, the token server refuses them.
         if (!/^[A-Za-z0-9._-]+$/.test(name) || name === '.' || name === '..') {
@@ -121,7 +131,7 @@ export async function getToken(
     if (!/^[a-z0-9-]{1,100}$/i.test(app)) {
         throw new Error(`The "app" input must be the slug of a GitHub App, as in https://github.com/apps/<slug>, got "${app}"`);
     }
-    // Without the input, the token is limited to the repository the workflow runs in.
+    // Without the input, the token is limited to the repository the workflow runs in. With `*`, it is for all of them.
     const repositories = parseRepositories(core.getInput('repositories')) ?? [currentRepositoryName(currentRepository)];
     // Optional, without it the token gets everything the policies allow.
     const permissions = parsePermissions(core.getInput('permissions'));
@@ -146,7 +156,9 @@ export async function getToken(
                     authorization: `Bearer ${idToken}`,
                     'content-type': 'application/json',
                 },
-                body: JSON.stringify({ app, repositories, permissions }),
+                body: JSON.stringify(repositories === ALL_REPOSITORIES
+                    ? { app, all_repositories: true, permissions }
+                    : { app, repositories, permissions }),
                 signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
             });
             failure = `HTTP ${response.status}`;
@@ -164,7 +176,7 @@ export async function getToken(
             core.saveState('token', body.token);
 
             const limits = [
-                `repositories: ${repositories.join(', ')}`,
+                `repositories: ${repositories === ALL_REPOSITORIES ? 'all' : repositories.join(', ')}`,
                 permissions && `permissions: ${Object.entries(permissions).map(([name, level]) => `${name}: ${level}`).join(', ')}`,
             ].filter(Boolean).join('; ');
             core.info(`Got a token for the app ${app} (${limits}), expires at ${body.expires_at}`);

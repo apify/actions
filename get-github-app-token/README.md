@@ -55,6 +55,11 @@ The app must be one of the apps of the token server, listed by their slugs in it
 The policy which counts is the one of each repository the token is for, not of the one the workflow runs in.
 A token can be for at most 30 repositories, all of the same owner as the calling one.
 
+A workflow which reads something of every repository, such as a report across the organization, can set
+`repositories: '*'` to get one token for every repository the app is installed on. Only a rule with
+`all_repositories: true` in the organization policy of the token server allows that, and it only lets the token read,
+see [the server's README](https://github.com/apify/github-app-oidc-server#tokens-for-all-repositories).
+
 For example, this `.github/app-token-policy.yaml` in `example-org/example-repo` lets its own release workflow get a
 token of `my-release-bot` for it, and lets the deploy workflow of `example-org/deployer` get one which may only read
 its code and write to its pull requests, as the second step above asks for:
@@ -95,7 +100,7 @@ for all the keys of a rule and what to watch out for.
 | Input | Required | Default | Description |
 |---|---|---|---|
 | `app` | yes | | Slug of the GitHub App to get a token for, as the token server's `apps.yaml` lists it: the name in its URL, as in `https://github.com/apps/<slug>`. |
-| `repositories` | no | the repository the workflow runs in | Names of the repositories to limit the token to, at most 30, without the owner, separated by commas or newlines. |
+| `repositories` | no | the repository the workflow runs in | Names of the repositories to limit the token to, at most 30, without the owner, separated by commas or newlines, or `*` for every repository the app is installed on. |
 | `permissions` | no | everything the policies of the repositories allow | Permissions to limit the token to, as `<permission>: <read\|write\|admin>` pairs separated by commas or newlines. |
 
 ## Outputs
