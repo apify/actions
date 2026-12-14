@@ -28,8 +28,9 @@ const MONGO_METHODS = [
 // Methods invoked on a MongoDB collection that justify an index review. We can't reliably distinguish
 // `Users.findOne(...)` from `array.find(x => …)` via a regex alone, so the pre-filter is intentionally
 // permissive — any `.method(` in the added lines triggers Claude, which then disambiguates by looking at
-// the receiver in the surrounding code.
-const MONGO_METHOD_REGEX = new RegExp(String.raw`\.(?:${MONGO_METHODS.join('|')})\s*\(`);
+// the receiver in the surrounding code. A `<` after the name also matches, so typed calls like
+// `Users.findOne<Pick<User, '_id'>>(` count, including generics that span lines.
+const MONGO_METHOD_REGEX = new RegExp(String.raw`\.(?:${MONGO_METHODS.join('|')})\s*[<(]`);
 
 export function parseGlobs(input: string): string[] {
     return input
