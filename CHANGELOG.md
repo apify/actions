@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.17.0](https://github.com/apify/actions/compare/v1.16.0...v1.17.0) (2026-12-14)
+
+
+### Features
+
+* **get-github-app-token:** Allow a token for all repositories ([#79](https://github.com/apify/actions/issues/79)) ([ff761e9](https://github.com/apify/actions/commit/ff761e928e1420c432f176c97c8479e23c646e4b))
+
+
+### Bug Fixes
+
+* **mongodb-query-index-check:** match calls with a type argument ([#70](https://github.com/apify/actions/issues/70)) ([dadc05f](https://github.com/apify/actions/commit/dadc05f0a68190bf246ae237f515f2dce07fb30a))
+
 ## [1.16.0](https://github.com/apify/actions/compare/v1.15.0...v1.16.0) (2026-12-12)
 
 
