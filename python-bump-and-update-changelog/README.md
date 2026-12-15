@@ -36,7 +36,7 @@ jobs:
 | `changelog` | no |  | Deprecated: the complete changelog as a string. Used only when the changelog artifact is missing, and unusable once the changelog grows over 128 KiB. Callers on apify/actions/git-cliff-release v1.4.1 or newer should stop passing it. |
 | `changelog-artifact-name` | no | `git-cliff-changelog` | Name of the artifact holding the changelog, as uploaded by apify/actions/git-cliff-release |
 | `changelog-path` | no | `CHANGELOG.md` | Path to the changelog file within the repository |
-| `apify-service-account-github-token` | yes |  | GitHub token with `contents: write`, used to check out the repository and push the commit, e.g. an Apify Open Source Release Bot token from `get-github-app-token`. The input is named after the Apify service account token it used to take |
+| `apify-service-account-github-token` | yes |  | GitHub token with `contents: write`, used to check out the repository and push the commit. The input is named after the Apify service account token it used to take |
 
 ## Outputs
 

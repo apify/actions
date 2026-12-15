@@ -39,4 +39,4 @@ jobs:
 | `base-branch` | no | `develop` | Branch that will be synchronized with current branch |
 | `actor-override` | no |  | Override the author of event |
 | `slack-token` | yes |  | Slack API token |
-| `github-token` | yes |  | GitHub token to open and merge the PR, with `contents: write` and `pull_requests: write`. It merges without a review, so it must be the token of an app on the bypass list of the base branch's rules, e.g. an Apify Release Bot token from `get-github-app-token`. |
+| `github-token` | yes |  | GitHub token to open and merge the PR, with `contents: write` and `pull_requests: write`. It merges without a review, so it must be the token of an app on the bypass list of the base branch's rules. |

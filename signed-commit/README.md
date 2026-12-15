@@ -1,6 +1,6 @@
 # `signed-commit` Github Action
 
-This action creates a commit from the staged files through the GitHub GraphQL API, so the commit is automatically signed by GitHub. The author of the commit will be the identity associated with the provided token: the app's bot (e.g. `apify-release-bot[bot]`) with an app token from [`get-github-app-token`](../get-github-app-token), or `github-actions[bot]` with `${{ secrets.GITHUB_TOKEN }}`. To commit to a protected branch, use the token of an app on the bypass list of its rules.
+This action creates a commit from the staged files through the GitHub GraphQL API, so the commit is automatically signed by GitHub. The author of the commit will be the identity associated with the provided token: the app's bot with an app token from [`get-github-app-token`](../get-github-app-token), or `github-actions[bot]` with `${{ secrets.GITHUB_TOKEN }}`. To commit to a protected branch, use the token of an app on the bypass list of its rules.
 
 By default the action stages everything in the working tree (`git add .`) before committing. Pass the `add` input to scope the staging, or set it to an empty string if you want to control staging yourself before calling the action.
 
@@ -37,7 +37,7 @@ The examples below leave out the `Get app token` step.
 
 ### Inputs
 
-- `github-token` (required) — Token used to authenticate the GraphQL call. Must have `contents: write` permission on the target repository, e.g. an app token from `get-github-app-token`.
+- `github-token` (required) — Token used to authenticate the GraphQL call. Must have `contents: write` permission on the target repository.
 - `message` (required) — The commit message.
 - `repository` (optional, default `${{ github.repository }}`) — Target repository in `<owner>/<repo>` format.
 - `branch` (optional, default `${{ github.head_ref || github.ref_name }}`) — Target branch name. On pull requests this resolves to the PR's source branch (`github.head_ref`); on other events it resolves to `github.ref_name`. Required when `create-branch` is `true`.

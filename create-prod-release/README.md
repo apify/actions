@@ -10,7 +10,7 @@ Composite-action version of the reusable workflow of the same purpose from `apif
 Validates the current branch (`develop` for a standard release, `master` for a hotfix), checks there is no pending
 release PR, checks `develop` is in sync with the base branch, and creates the release branch with a GitHub App
 installation token (the default GITHUB_TOKEN cannot trigger workflows on the new branch). The token is either passed
-in as `github-token`, e.g. from `get-github-app-token`, or created from `github-app-id` and `github-app-private-key`.
+in as `github-token`, or created from `github-app-id` and `github-app-private-key`.
 ```
 
 ## Usage

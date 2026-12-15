@@ -40,4 +40,4 @@ jobs:
 | `base-branch` | no | `develop` | Branch that will be synchronized with current branch |
 | `actor-override` | no |  | Override the author of event |
 | `slack-token` | yes |  | Slack API token |
-| `github-token` | yes |  | GitHub token used to merge, with `contents: write`. This cannot be GITHUB_TOKEN if the branch is protected: then it must be the token of an app on the bypass list of the branch's rules, e.g. an Apify Release Bot token from `get-github-app-token`. |
+| `github-token` | yes |  | GitHub token used to merge, with `contents: write`. This cannot be GITHUB_TOKEN if the branch is protected: then it must be the token of an app on the bypass list of the branch's rules. |

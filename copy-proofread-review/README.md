@@ -47,5 +47,5 @@ jobs:
 | `paths` | yes |  | Newline-separated list of paths (relative to the repo root) whose copy should be reviewed. Everything else in the diff is ignored. |
 | `repo-instructions` | no |  | Repo-specific rules for telling copy apart from code, appended to the generic ones. Use it for conventions the model cannot infer, e.g. which argument of a helper holds the human-readable message. |
 | `anthropic-api-key` | yes |  | Anthropic API key used by the review agent. |
-| `agent-skills-repo-github-token` | yes |  | GitHub token with read access to apify/agent-skills-internal, e.g. an Apify Automator token from `get-github-app-token` with `repositories: agent-skills-internal` and `contents: read`. The policy of apify/agent-skills-internal has to let the calling workflow get it. |
+| `agent-skills-repo-github-token` | yes |  | GitHub token with read access to apify/agent-skills-internal. |
 | `github-token` | no | `${{ github.token }}` | GitHub token used to read the PR, post comments and remove the trigger label. |

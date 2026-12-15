@@ -34,5 +34,5 @@ jobs:
 |---|---|---|---|
 | `changelog-scopes` | yes |  | Changelog scopes (i.e { "App": ["app", "application"] }) |
 | `base-branch` | no | `master` | Base branch name |
-| `github-token` | yes |  | GitHub token with `contents: read` and `pull_requests: write`. A pull request opened with the default GITHUB_TOKEN does not trigger workflows, so pass an app token instead, e.g. an Apify Release Bot token from `get-github-app-token`. |
+| `github-token` | yes |  | GitHub token with `contents: read` and `pull_requests: write`. A pull request opened with the default GITHUB_TOKEN does not trigger workflows, so pass an app token instead. |
 | `open-ai-token` | no |  | Open AI token |
