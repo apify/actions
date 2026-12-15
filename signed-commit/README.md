@@ -1,13 +1,23 @@
 # `signed-commit` Github Action
 
-This action creates a commit from the staged files through the GitHub GraphQL API, so the commit is automatically signed by GitHub. The author of the commit will be the identity associated with the provided token (typically `github-actions[bot]` when using `${{ secrets.GITHUB_TOKEN }}`).
+This action creates a commit from the staged files through the GitHub GraphQL API, so the commit is automatically signed by GitHub. The author of the commit will be the identity associated with the provided token: the app's bot with an app token from [`get-github-app-token`](../get-github-app-token), or `github-actions[bot]` with `${{ secrets.GITHUB_TOKEN }}`. To commit to a protected branch, use the token of an app on the bypass list of its rules.
 
 By default the action stages everything in the working tree (`git add .`) before committing. Pass the `add` input to scope the staging, or set it to an empty string if you want to control staging yourself before calling the action.
 
 ## Usage
 
 ```yaml
+permissions:
+  id-token: write # for get-github-app-token
 steps:
+  - name: Get app token
+    id: app-token
+    uses: apify/actions/get-github-app-token@main
+    with:
+      app: my-release-bot
+      permissions: |
+        contents: write
+
   - name: Checkout
     uses: actions/checkout@v6
 
@@ -20,8 +30,10 @@ steps:
     with:
       message: "chore: add greeting"
       add: greeting.txt
-      github-token: ${{ secrets.YOUR_GITHUB_TOKEN_WITH_WRITE_PERMISSION }}
+      github-token: ${{ steps.app-token.outputs.token }}
 ```
+
+The examples below leave out the `Get app token` step.
 
 ### Inputs
 
@@ -58,7 +70,7 @@ steps:
       add: greeting.txt
       branch: chore/add-greeting
       create-branch: 'true'
-      github-token: ${{ secrets.YOUR_GITHUB_TOKEN_WITH_WRITE_PERMISSION }}
+      github-token: ${{ steps.app-token.outputs.token }}
 ```
 
 ### Example: pull before committing
@@ -82,7 +94,7 @@ steps:
       add: greeting.txt
       pull: --rebase --autostash
       retries: 3
-      github-token: ${{ secrets.YOUR_GITHUB_TOKEN_WITH_WRITE_PERMISSION }}
+      github-token: ${{ steps.app-token.outputs.token }}
 ```
 
 This will retry the commit up to 3 times if it fails due to the branch being updated by another author, waiting with exponential backoff between attempts. The `pull` input is required for retries to work, as the action needs to fetch the new HEAD between attempts to avoid retrying against the same stale commit.

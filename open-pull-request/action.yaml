@@ -10,7 +10,7 @@ inputs:
     required: false
     default: master
   github-token:
-    description: "Github token with read/write permission. If you want to trigger GH workflow runs with this you need to provide a real user token, not the default GITHUB_TOKEN."
+    description: "GitHub token with `contents: read` and `pull_requests: write`. A pull request opened with the default GITHUB_TOKEN does not trigger workflows, so pass an app token instead."
     required: true
   open-ai-token:
     description: "Open AI token"

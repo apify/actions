@@ -10,13 +10,24 @@ Composite-action version of the reusable workflow of the same purpose from `apif
 jobs:
   job:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write # for get-github-app-token
     steps:
+      - name: Get app token
+        id: app-token
+        uses: apify/actions/get-github-app-token@main
+        with:
+          app: apify-release-bot
+          permissions: |
+            contents: write
+            pull_requests: write
+
       - uses: apify/actions/sync-branches@main
         with:
           slack-channel-id: ...
           revision: ...
           slack-token: ...
-          github-token: ...
+          github-token: ${{ steps.app-token.outputs.token }}
 ```
 
 ## Inputs
@@ -28,4 +39,4 @@ jobs:
 | `base-branch` | no | `develop` | Branch that will be synchronized with current branch |
 | `actor-override` | no |  | Override the author of event |
 | `slack-token` | yes |  | Slack API token |
-| `github-token` | yes |  | Github token to open, approve and merge the PR (GITHUB_TOKEN cannot open and approve PR). Typically the Apify Service Account token. |
+| `github-token` | yes |  | GitHub token to open and merge the PR, with `contents: write` and `pull_requests: write`. It merges without a review, so it must be the token of an app on the bypass list of the base branch's rules. |

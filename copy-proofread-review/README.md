@@ -12,6 +12,7 @@ The caller owns the trigger, `concurrency` (e.g. group `copy-proofread-review-<P
 and `timeout-minutes`. The caller job needs:
   permissions:
     contents: read
+    id-token: write      # get the agent-skills-internal token with get-github-app-token
     issues: write        # remove the trigger label when done
     pull-requests: write # post the review + inline comments
 ```
@@ -23,11 +24,20 @@ jobs:
   job:
     runs-on: ubuntu-latest
     steps:
+      - name: Get agent-skills-internal token
+        id: agent-skills-token
+        uses: apify/actions/get-github-app-token@main
+        with:
+          app: apify-automator
+          repositories: agent-skills-internal
+          permissions: |
+            contents: read
+
       - uses: apify/actions/copy-proofread-review@main
         with:
           paths: ...
           anthropic-api-key: ...
-          agent-skills-repo-github-token: ...
+          agent-skills-repo-github-token: ${{ steps.agent-skills-token.outputs.token }}
 ```
 
 ## Inputs
