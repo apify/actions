@@ -20,7 +20,7 @@ inputs:
     description: "Slack API token"
     required: true
   github-token:
-    description: "Github token to open, approve and merge the PR (GITHUB_TOKEN cannot open and approve PR). Typically the Apify Service Account token."
+    description: "GitHub token to open and merge the PR, with `contents: write` and `pull_requests: write`. It merges without a review, so it must be the token of an app on the bypass list of the base branch's rules, e.g. an Apify Release Bot token from `get-github-app-token`."
     required: true
 
 runs:
@@ -33,9 +33,8 @@ runs:
       with:
         github-token: ${{ inputs.github-token }}
         script: |
-          // Use the service account token, passed as `github-token`.
-          // Apify Service Account does not trigger PR toolkit,
-          // does not need approval for PRs and does not need to wait for status checks
+          // Use the token passed as `github-token`: an app on the bypass list of the base branch's rules,
+          // so it does not need approval for PRs and does not need to wait for status checks
           const serviceAccountOctokit = github;
 
           let headBranch = '';

@@ -28,7 +28,7 @@ inputs:
     description: "Slack API token"
     required: true
   github-token:
-    description: "Github token used to merge. This cannot be GITHUB_TOKEN if the branch is protected. It must be a real github user (or service account) with an exception from branch protection."
+    description: "GitHub token used to merge, with `contents: write`. This cannot be GITHUB_TOKEN if the branch is protected: then it must be the token of an app on the bypass list of the branch's rules, e.g. an Apify Release Bot token from `get-github-app-token`."
     required: true
 
 runs:

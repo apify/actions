@@ -9,24 +9,14 @@ Composite-action version of the reusable workflow of the same purpose from `apif
 ```
 Validates the current branch (`develop` for a standard release, `master` for a hotfix), checks there is no pending
 release PR, checks `develop` is in sync with the base branch, and creates the release branch with a GitHub App
-installation token (the default GITHUB_TOKEN cannot trigger workflows on the new branch). The token is either created
-from `github-app-id` and `github-app-private-key`, or passed in directly as `github-token`.
+installation token (the default GITHUB_TOKEN cannot trigger workflows on the new branch). The token is either passed
+in as `github-token`, e.g. from `get-github-app-token`, or created from `github-app-id` and `github-app-private-key`.
 ```
 
 ## Usage
 
-```yaml
-jobs:
-  job:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: apify/actions/create-prod-release@main
-        with:
-          github-app-id: ${{ vars.RELEASE_APP_ID }}
-          github-app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-```
-
-Or with a token you already have, e.g. from [`get-github-app-token`](../get-github-app-token):
+Get the token with [`get-github-app-token`](../get-github-app-token), so that no private key is stored in GitHub secrets.
+The repository's `.github/app-token-policy.yaml` has to let the workflow get it, see that action's README.
 
 ```yaml
 jobs:
@@ -39,14 +29,27 @@ jobs:
         id: app-token
         uses: apify/actions/get-github-app-token@main
         with:
-          app: my-release-bot
+          app: apify-release-bot
           permissions: |
             contents: write
-            pull-requests: read
+            pull_requests: read
 
       - uses: apify/actions/create-prod-release@main
         with:
           github-token: ${{ steps.app-token.outputs.token }}
+```
+
+Or let the action create the token from the app's ID and private key. This needs the private key in a GitHub secret:
+
+```yaml
+jobs:
+  job:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: apify/actions/create-prod-release@main
+        with:
+          github-app-id: ${{ vars.MY_APP_ID }}
+          github-app-private-key: ${{ secrets.MY_APP_PRIVATE_KEY }}
 ```
 
 ## Inputs

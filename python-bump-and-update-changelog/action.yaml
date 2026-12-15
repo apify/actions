@@ -25,7 +25,7 @@ inputs:
     required: false
     default: CHANGELOG.md
   apify-service-account-github-token:
-    description: "GitHub token of the Apify service account, used to check out the repository and push the commit"
+    description: "GitHub token with `contents: write`, used to check out the repository and push the commit, e.g. an Apify Open Source Release Bot token from `get-github-app-token`. The input is named after the Apify service account token it used to take"
     required: true
 
 outputs:

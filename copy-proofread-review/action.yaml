@@ -23,7 +23,7 @@ inputs:
     description: "Anthropic API key used by the review agent."
     required: true
   agent-skills-repo-github-token:
-    description: "GitHub token with read access to apify/agent-skills-internal."
+    description: "GitHub token with read access to apify/agent-skills-internal, e.g. an Apify Automator token from `get-github-app-token` with `repositories: agent-skills-internal` and `contents: read`. The policy of apify/agent-skills-internal has to let the calling workflow get it."
     required: true
   github-token:
     description: "GitHub token used to read the PR, post comments and remove the trigger label."

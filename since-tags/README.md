@@ -23,11 +23,20 @@ steps:
       version: ${{ needs.release_metadata.outputs.version_number }}
       exclude: src/generated/
 
+  # The job needs `permissions: id-token: write` for this step.
+  - name: Get app token
+    id: app-token
+    uses: apify/actions/get-github-app-token@<sha> # <version>
+    with:
+      app: my-release-bot
+      permissions: |
+        contents: write
+
   - name: Commit the tags
     uses: apify/actions/signed-commit@<sha> # <version>
     with:
       message: 'docs: add `@since` tags'
-      github-token: ${{ secrets.YOUR_GITHUB_TOKEN_WITH_WRITE_PERMISSION }}
+      github-token: ${{ steps.app-token.outputs.token }}
 ```
 
 ### Inputs
