@@ -140,14 +140,35 @@ describe('get-github-app-token action', () => {
         expect(fetched).not.toHaveBeenCalled();
     });
 
+    it('asks for a token for every repository the app is installed on', async () => {
+        const { core, fetched } = setup([success()], {
+            ...INPUTS,
+            repositories: '*',
+            permissions: 'organization-custom-properties: read',
+        });
+        await finish(getToken(core));
+
+        const [, init] = fetched.mock.calls[0] as unknown as [string, RequestInit];
+        expect(JSON.parse(init.body as string)).toEqual({
+            app: 'release-bot',
+            all_repositories: true,
+            permissions: { organization_custom_properties: 'read' },
+        });
+        expect(String(core.info.mock.calls[0]![0])).toMatch(/\(repositories: all; permissions: organization_custom_properties: read\)/);
+    });
+
     it('parses the repositories input', () => {
+        expect(parseRepositories('*')).toBe('*');
+        expect(parseRepositories(' *\n')).toBe('*');
+        expect(() => parseRepositories('*, repo')).toThrow(/either "\*" alone or repository names/);
+        expect(() => parseRepositories('repo-*')).toThrow(/without the owner/);
         expect(parseRepositories('')).toBeUndefined();
         expect(parseRepositories(' \n ')).toBeUndefined();
         expect(parseRepositories('a\nb , c,\n')).toEqual(['a', 'b', 'c']);
         expect(() => parseRepositories('acme/repo')).toThrow(/without the owner/);
         expect(() => parseRepositories('..')).toThrow(/without the owner/);
-        expect(parseRepositories(Array.from({ length: 20 }, (_, i) => `repo-${i}`).join(','))).toHaveLength(20);
-        expect(() => parseRepositories(Array.from({ length: 21 }, (_, i) => `repo-${i}`).join(','))).toThrow(/at most 20 repositories, got 21/);
+        expect(parseRepositories(Array.from({ length: 30 }, (_, i) => `repo-${i}`).join(','))).toHaveLength(30);
+        expect(() => parseRepositories(Array.from({ length: 31 }, (_, i) => `repo-${i}`).join(','))).toThrow(/at most 30 repositories, got 31/);
     });
 
     it('parses the permissions input', () => {

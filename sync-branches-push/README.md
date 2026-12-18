@@ -10,13 +10,23 @@ Composite-action version of the reusable workflow of the same purpose from `apif
 jobs:
   job:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write # for get-github-app-token
     steps:
+      - name: Get app token
+        id: app-token
+        uses: apify/actions/get-github-app-token@main
+        with:
+          app: apify-release-bot
+          permissions: |
+            contents: write
+
       - uses: apify/actions/sync-branches-push@main
         with:
           slack-channel-id: ...
           revision: ...
           slack-token: ...
-          github-token: ...
+          github-token: ${{ steps.app-token.outputs.token }}
 ```
 
 ## Inputs
@@ -30,4 +40,4 @@ jobs:
 | `base-branch` | no | `develop` | Branch that will be synchronized with current branch |
 | `actor-override` | no |  | Override the author of event |
 | `slack-token` | yes |  | Slack API token |
-| `github-token` | yes |  | Github token used to merge. This cannot be GITHUB_TOKEN if the branch is protected. It must be a real github user (or service account) with an exception from branch protection. |
+| `github-token` | yes |  | GitHub token used to merge, with `contents: write`. This cannot be GITHUB_TOKEN if the branch is protected: then it must be the token of an app on the bypass list of the branch's rules. |
