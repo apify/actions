@@ -81,9 +81,20 @@ runs:
             '
           )
           new_version="${VERSION_NUMBER}b${next_beta}"
-          echo "Updating version in pyproject.toml to ${new_version}"
-          uv version "${new_version}"
+        else
+          # Lets the caller build from a commit made before the version bump. PyPI does not accept local versions,
+          # so a `+` suffix is rejected here.
+          if [[ ! "$VERSION_NUMBER" =~ ^[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.-]*$ ]]; then
+            echo "::error title=Invalid version number::Expected a version such as 1.2.3 or 1.2.3rc1, got ${VERSION_NUMBER@Q}"
+            exit 1
+          fi
+          new_version="${VERSION_NUMBER}"
         fi
+
+        echo "Updating version in pyproject.toml to ${new_version}"
+        # `--frozen` only edits `pyproject.toml`, without locking and syncing the project, so it also works for callers
+        # that build without uv.
+        uv version --frozen "${new_version}"
 
     # Builds the package.
     - name: Build package
