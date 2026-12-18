@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/apify/actions/compare/v1.17.0...v1.18.0) (2026-12-18)
+
+
+### Features
+
+* **prepare-pypi-distribution:** Set the stable release version ([#76](https://github.com/apify/actions/issues/76)) ([d25afe0](https://github.com/apify/actions/commit/d25afe0f7aa9f42617d7f73087691944651e03d5))
+
 ## [1.17.0](https://github.com/apify/actions/compare/v1.16.0...v1.17.0) (2026-12-14)
 
 
