@@ -105,6 +105,8 @@ protect_breaking_commits = true
 filter_commits = false
 # regex for matching git tags
 tag_pattern = "v[0-9]+\\."
+# ignore tags from other branches - a newer release from a maintenance branch must not count as the latest one here
+use_branch_tags = true
 # sort the tags topologically
 topo_order = false
 # sort the commits inside sections by oldest/newest order
